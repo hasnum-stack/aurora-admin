@@ -27,8 +27,21 @@ function RequireSession() {
   const retry = useRef<(() => void) | null>(null);
   // Cookie is shared between tabs; sessionStorage is not. Never render a real workspace on stale identity.
   useEffect(() => {
-    if (isMock) return;
     let alive = true;
+    if (isMock) {
+      const initial = useWorkspace.getState().user;
+      // Refresh the demo permission catalog when opening a saved mock session.
+      if (initial)
+        void getSession()
+          .then((session) => {
+            if (alive && useWorkspace.getState().user === initial)
+              useWorkspace.getState().setUser(session);
+          })
+          .catch(() => undefined);
+      return () => {
+        alive = false;
+      };
+    }
     let verified = false;
     let lostIdentity = false;
     let latest = 0;

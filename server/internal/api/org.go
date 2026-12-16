@@ -61,9 +61,9 @@ func organization(r *gin.RouterGroup, db *store.DB) {
 			respond(c, status, result, err)
 		}
 	}
-	r.POST("/departments", permit("departments.create", true), saveDepartment(true))
-	r.PUT("/departments/:id", permit("departments.update", true), saveDepartment(false))
-	r.DELETE("/departments/:id", permit("departments.delete", true), func(c *gin.Context) {
+	r.POST("/departments", auditFailures(db, "departments", "create"), permit("departments.create", true), saveDepartment(true))
+	r.PUT("/departments/:id", auditFailures(db, "departments", "update"), permit("departments.update", true), saveDepartment(false))
+	r.DELETE("/departments/:id", auditFailures(db, "departments", "delete"), permit("departments.delete", true), func(c *gin.Context) {
 		id, ok := resourceID(c)
 		if !ok {
 			return
@@ -116,9 +116,9 @@ func organization(r *gin.RouterGroup, db *store.DB) {
 			respond(c, status, role, err)
 		}
 	}
-	r.POST("/roles", permit("roles.create", true), saveRole(true))
-	r.PUT("/roles/:id", permit("roles.update", true), saveRole(false))
-	r.DELETE("/roles/:id", permit("roles.delete", true), func(c *gin.Context) {
+	r.POST("/roles", auditFailures(db, "roles", "create"), permit("roles.create", true), saveRole(true))
+	r.PUT("/roles/:id", auditFailures(db, "roles", "update"), permit("roles.update", true), saveRole(false))
+	r.DELETE("/roles/:id", auditFailures(db, "roles", "delete"), permit("roles.delete", true), func(c *gin.Context) {
 		id, ok := resourceID(c)
 		if !ok {
 			return
@@ -170,6 +170,6 @@ func organization(r *gin.RouterGroup, db *store.DB) {
 			respond(c, status, user, err)
 		}
 	}
-	r.POST("/users", permit("users.create", true), saveUser(true))
-	r.PUT("/users/:id", permit("users.update", true), saveUser(false))
+	r.POST("/users", auditFailures(db, "users", "create"), permit("users.create", true), saveUser(true))
+	r.PUT("/users/:id", auditFailures(db, "users", "update"), permit("users.update", true), saveUser(false))
 }

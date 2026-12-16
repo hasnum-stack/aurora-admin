@@ -58,6 +58,7 @@ func New(db *store.DB, sessionKey []byte) *gin.Engine {
 	protected := group.Group("", session.authenticated)
 	protected.GET("/session", func(c *gin.Context) { c.JSON(http.StatusOK, principal(c)) })
 	appearance(protected, db)
+	auditLogs(protected, db)
 	listProjects := func(op string) gin.HandlerFunc {
 		return func(c *gin.Context) {
 			f := store.ProjectQuery{Q: strings.TrimSpace(c.Query("q")), Status: c.Query("status"), Team: c.Query("team")}
@@ -118,9 +119,9 @@ func New(db *store.DB, sessionKey []byte) *gin.Engine {
 			respond(c, status, project, err)
 		}
 	}
-	protected.POST("/projects", permit("projects.create", false), save(http.StatusCreated))
-	protected.PUT("/projects/:id", permit("projects.update", false), save(http.StatusOK))
-	protected.DELETE("/projects/:id", permit("projects.delete", false), func(c *gin.Context) {
+	protected.POST("/projects", auditFailures(db, "projects", "create"), permit("projects.create", false), save(http.StatusCreated))
+	protected.PUT("/projects/:id", auditFailures(db, "projects", "update"), permit("projects.update", false), save(http.StatusOK))
+	protected.DELETE("/projects/:id", auditFailures(db, "projects", "delete"), permit("projects.delete", false), func(c *gin.Context) {
 		if err := db.Delete(c.Request.Context(), principal(c), c.Param("id")); err != nil {
 			failure(c, err)
 			return

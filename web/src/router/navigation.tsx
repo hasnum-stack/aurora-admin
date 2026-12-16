@@ -2,6 +2,7 @@ import {
   ApartmentOutlined,
   AuditOutlined,
   DashboardOutlined,
+  FileSearchOutlined,
   FolderOpenOutlined,
   PartitionOutlined,
   SafetyCertificateOutlined,
@@ -26,6 +27,7 @@ const Dashboard = lazy(() => import('@/galaxy/dashboard'));
 const List = lazy(() => import('@/galaxy/list'));
 const Team = lazy(() => import('@/galaxy/team'));
 const Activity = lazy(() => import('@/galaxy/activity'));
+const Audit = lazy(() => import('@/galaxy/audit'));
 const Settings = lazy(() => import('@/galaxy/settings'));
 const Departments = lazy(() => import('@/galaxy/org/departments'));
 const Roles = lazy(() => import('@/galaxy/org/roles'));
@@ -104,6 +106,13 @@ export const navigation: Navigation[] = [
         page: <Users />,
       },
     ],
+  },
+  {
+    path: 'audit',
+    permission: 'audit.read',
+    label: '操作审计',
+    icon: <FileSearchOutlined />,
+    page: <Audit />,
   },
   {
     path: 'settings',

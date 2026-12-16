@@ -47,6 +47,24 @@ func logActivity(ctx context.Context, tx pgx.Tx, actor Principal, action string,
 	return err
 }
 
+func projectAuditSnapshot(p Project) map[string]any {
+	return map[string]any{
+		"name": p.Name, "code": p.Code, "ownerId": p.OwnerID, "owner": p.Owner,
+		"departmentId": p.DepartmentID, "team": p.Team, "status": p.Status,
+		"progress": p.Progress, "deadline": p.Deadline,
+	}
+}
+
+func lockAuditedProject(ctx context.Context, tx pgx.Tx, actor int64, operation, id string) (Project, error) {
+	rows, err := tx.Query(ctx, "SELECT "+projectColumns+" FROM projects p "+projectLabels+`
+		WHERE p.id=$1 AND aurora_project_allowed($2,$3,p.owner_id,p.department_id) FOR UPDATE OF p`,
+		id, actor, operation)
+	if err != nil {
+		return Project{}, err
+	}
+	return pgx.CollectOneRow(rows, scanProject)
+}
+
 func (d *DB) Save(ctx context.Context, actor Principal, id string, input ProjectInput) (Project, error) {
 	tx, err := d.pool.Begin(ctx)
 	if err != nil {
@@ -55,6 +73,8 @@ func (d *DB) Save(ctx context.Context, actor Principal, id string, input Project
 	defer tx.Rollback(ctx)
 	var rows pgx.Rows
 	var action string
+	var before any
+	auditAction := "create"
 	if id == "" {
 		raw := make([]byte, 16)
 		if _, err = rand.Read(raw); err != nil {
@@ -72,6 +92,15 @@ func (d *DB) Save(ctx context.Context, actor Principal, id string, input Project
 			id, code, input.Name, input.OwnerID, input.DepartmentID, input.Status, input.Progress, input.Deadline, actor.ID)
 		action = "新建了项目"
 	} else {
+		existing, readErr := lockAuditedProject(ctx, tx, actor.ID, "projects.update", id)
+		if errors.Is(readErr, pgx.ErrNoRows) {
+			return Project{}, ErrDenied
+		}
+		if readErr != nil {
+			return Project{}, readErr
+		}
+		before = projectAuditSnapshot(existing)
+		auditAction = "update"
 		// Test both the old record and its destination with the same operation's grants.
 		rows, err = tx.Query(ctx, `WITH changed AS (
 			UPDATE projects p SET name=$1,owner_id=$2,department_id=$3,status=$4,progress=$5,deadline=$6::text::date,
@@ -98,6 +127,9 @@ func (d *DB) Save(ctx context.Context, actor Principal, id string, input Project
 	if err = logActivity(ctx, tx, actor, action, p); err != nil {
 		return Project{}, err
 	}
+	if err = recordAudit(ctx, tx, actor, "projects", auditAction, p.ID, p.Name, before, projectAuditSnapshot(p), false); err != nil {
+		return Project{}, err
+	}
 	return p, tx.Commit(ctx)
 }
 
@@ -107,13 +139,19 @@ func (d *DB) Delete(ctx context.Context, actor Principal, id string) error {
 		return err
 	}
 	defer tx.Rollback(ctx)
-	var p Project
+	p, err := lockAuditedProject(ctx, tx, actor.ID, "projects.delete", id)
+	if err != nil {
+		return err
+	}
 	if err := tx.QueryRow(ctx, `DELETE FROM projects p WHERE p.id=$1
 		AND aurora_project_allowed($2,'projects.delete',p.owner_id,p.department_id)
-		RETURNING p.name,p.owner_id,p.department_id`, id, actor.ID).Scan(&p.Name, &p.OwnerID, &p.DepartmentID); err != nil {
+		RETURNING p.id`, id, actor.ID).Scan(&p.ID); err != nil {
 		return err
 	}
 	if err := logActivity(ctx, tx, actor, "删除了项目", p); err != nil {
+		return err
+	}
+	if err := recordAudit(ctx, tx, actor, "projects", "delete", p.ID, p.Name, projectAuditSnapshot(p), nil, false); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)

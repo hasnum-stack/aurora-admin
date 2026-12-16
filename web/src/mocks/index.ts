@@ -4,6 +4,7 @@ import { type Appearance, defaultAppearance, parseAppearance } from '@/appearanc
 import type { Project, ProjectInput } from '@/galaxy/list/types';
 import { can, useWorkspace } from '@/stores/workspace';
 import type { Transport } from '@/utils/request';
+import { appendProjectAudit, queryMockAudit } from './audit';
 import { activity, initialProjects, people } from './data';
 import { mockDepartments, mockPermissions, mockPrincipal, mockRoles, mockUsers } from './org';
 
@@ -80,7 +81,12 @@ export const mockFetch: Transport = async (req) => {
     }
   }
   if (method === 'GET') {
-    if (path === 'session') return Response.json(user);
+    if (path === 'session')
+      return Response.json(mockPrincipal(user.securityAdmin ? 'admin' : 'viewer'));
+    if (path === 'audit-logs')
+      return can(mockPrincipal(user.securityAdmin ? 'admin' : 'viewer'), 'audit.read')
+        ? Response.json(queryMockAudit(searchParams))
+        : error('没有查看操作审计的权限', 403);
     if (path === 'departments' && can(user, 'departments.read'))
       return Response.json(mockDepartments);
     if (path === 'roles' && can(user, 'roles.read')) return Response.json(mockRoles);
@@ -127,6 +133,7 @@ export const mockFetch: Transport = async (req) => {
       color: '#416bfa',
     };
     save([project, ...projects]);
+    appendProjectAudit('create', undefined, project);
     return Response.json(project, { status: 201 });
   }
   if (path.startsWith('projects/')) {
@@ -135,12 +142,14 @@ export const mockFetch: Transport = async (req) => {
     if (!project) return error('项目不存在', 404);
     if (method === 'DELETE') {
       save(projects.filter((p) => p.id !== id));
+      appendProjectAudit('delete', project);
       return noContent();
     }
     if (method === 'PUT') {
       const input: ProjectInput = await req.json();
       const updated = { ...project, ...input };
       save(projects.map((p) => (p.id === id ? updated : p)));
+      appendProjectAudit('update', project, updated);
       return Response.json(updated);
     }
   }

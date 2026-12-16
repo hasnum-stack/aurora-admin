@@ -119,12 +119,12 @@ func (d *DB) orgChange(ctx context.Context, actor Principal, operation string, a
 }
 
 func (d *DB) SaveDepartment(ctx context.Context, actor Principal, v Department) (Department, error) {
-	operation := "departments.update"
+	operation := "update"
 	if v.ID == 0 {
-		operation = "departments.create"
+		operation = "create"
 	}
 
-	err := d.orgChange(ctx, actor, operation, func(tx pgx.Tx) error {
+	err := d.auditedOrgChange(ctx, actor, "departments", operation, &v.ID, func(tx pgx.Tx) error {
 		if v.ID == 0 {
 			return tx.QueryRow(ctx, `INSERT INTO departments(name,parent_id,position)
 				VALUES($1,$2,$3) RETURNING id`, v.Name, v.ParentID, v.Position).Scan(&v.ID)
@@ -145,7 +145,7 @@ func (d *DB) SaveDepartment(ctx context.Context, actor Principal, v Department) 
 }
 
 func (d *DB) DeleteDepartment(ctx context.Context, actor Principal, id int64) error {
-	return d.orgChange(ctx, actor, "departments.delete", func(tx pgx.Tx) error {
+	return d.auditedOrgChange(ctx, actor, "departments", "delete", &id, func(tx pgx.Tx) error {
 		var used bool
 		if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM departments WHERE parent_id=$1)
 			OR EXISTS(SELECT 1 FROM users WHERE department_id=$1)
@@ -186,12 +186,12 @@ func (d *DB) Roles(ctx context.Context) ([]Role, error) {
 }
 
 func (d *DB) SaveRole(ctx context.Context, actor Principal, r Role) (Role, error) {
-	operation := "roles.update"
+	operation := "update"
 	if r.ID == 0 {
-		operation = "roles.create"
+		operation = "create"
 	}
 
-	err := d.orgChange(ctx, actor, operation, func(tx pgx.Tx) error {
+	err := d.auditedOrgChange(ctx, actor, "roles", operation, &r.ID, func(tx pgx.Tx) error {
 		if r.ID == 0 {
 			if err := tx.QueryRow(ctx, "INSERT INTO roles(name,note) VALUES($1,$2) RETURNING id", r.Name, r.Note).Scan(&r.ID); err != nil {
 				return err
@@ -246,7 +246,7 @@ func (d *DB) SaveRole(ctx context.Context, actor Principal, r Role) (Role, error
 }
 
 func (d *DB) DeleteRole(ctx context.Context, actor Principal, id int64) error {
-	return d.orgChange(ctx, actor, "roles.delete", func(tx pgx.Tx) error {
+	return d.auditedOrgChange(ctx, actor, "roles", "delete", &id, func(tx pgx.Tx) error {
 		var guarded, used bool
 		if err := tx.QueryRow(ctx, `SELECT system_key IS NOT NULL,EXISTS(SELECT 1 FROM user_roles WHERE role_id=roles.id)
 			FROM roles WHERE id=$1`, id).Scan(&guarded, &used); err != nil {
@@ -274,9 +274,9 @@ func (d *DB) Users(ctx context.Context) ([]User, error) {
 }
 
 func (d *DB) SaveUser(ctx context.Context, actor Principal, id int64, in UserInput) (User, error) {
-	operation := "users.update"
+	operation := "update"
 	if id == 0 {
-		operation = "users.create"
+		operation = "create"
 	}
 
 	var hash *string
@@ -291,7 +291,7 @@ func (d *DB) SaveUser(ctx context.Context, actor Principal, id int64, in UserInp
 		return User{}, ErrInvalid
 	}
 	u := User{ID: id, Username: in.Username, Name: in.Name, DepartmentID: in.DepartmentID, Enabled: in.Enabled, RoleIDs: in.RoleIDs}
-	err := d.orgChange(ctx, actor, operation, func(tx pgx.Tx) error {
+	err := d.auditedOrgChange(ctx, actor, "users", operation, &u.ID, func(tx pgx.Tx) error {
 		if id == 0 {
 			if err := tx.QueryRow(ctx, `INSERT INTO users(username,name,department_id,enabled,password_hash)
 				VALUES($1,$2,$3,$4,$5) RETURNING id,password_hash IS NOT NULL`, u.Username, u.Name, u.DepartmentID, u.Enabled, hash).Scan(&u.ID, &u.HasPassword); err != nil {

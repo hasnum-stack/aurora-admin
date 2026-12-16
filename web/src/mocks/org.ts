@@ -123,6 +123,13 @@ export const mockPermissions: Permission[] = [
     adminOnly: false,
   },
   {
+    code: 'audit.read',
+    title: '查看全企业操作审计',
+    category: 'action',
+    scoped: false,
+    adminOnly: false,
+  },
+  {
     code: 'departments.read',
     title: '读取部门',
     category: 'action',

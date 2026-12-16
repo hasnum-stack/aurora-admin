@@ -168,6 +168,7 @@ func TestOrgRBACPostgres(t *testing.T) {
 		}
 	}
 	do(admin, "GET", "projects", nil, nil, 401)
+	do(admin, "GET", "audit-logs", nil, nil, 401)
 	do(admin, "GET", "appearance", nil, nil, 401)
 	do(admin, "PUT", "appearance", viewerAppearance, nil, 401)
 	do(admin, "POST", "login", map[string]string{"role": "admin"}, nil, 400)
@@ -188,7 +189,14 @@ func TestOrgRBACPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertAppearance(viewer, "GET", nil, viewerAppearance)
+	var emptyAudit store.AuditPage
+	do(admin, "GET", "audit-logs", nil, &emptyAudit, 200)
+	if emptyAudit.Items == nil || emptyAudit.Total != 0 {
+		t.Fatalf("non-mutation or appearance emitted audit rows: %#v", emptyAudit)
+	}
+	do(viewer, "GET", "audit-logs", nil, nil, 403)
 	do(viewer, "POST", "projects", struct{}{}, nil, 403)
+	do(viewer, "POST", "projects", struct{}{}, nil, 403) // Repeat is throttled.
 	do(viewer, "POST", "roles", struct{}{}, nil, 403)
 	var migrated store.Project
 	do(admin, "GET", "projects/legacy-test2", nil, &migrated, 200)
@@ -408,6 +416,118 @@ func TestOrgRBACPostgres(t *testing.T) {
 	deptRole.Note = "改说明"
 	do(admin, "PUT", "roles/"+id(deptRole.ID), map[string]any{"name": deptRole.Name, "note": deptRole.Note, "grants": deptRole.Grants}, nil, 200)
 	do(admin, "DELETE", "roles/"+id(deptRole.ID), nil, nil, 204)
+
+	const auditedName = "审计集成项目"
+	auditedProject := add(admin, store.ProjectInput{Name: auditedName, OwnerID: migrated.OwnerID,
+		DepartmentID: front, Status: "进行中", Progress: 25, Deadline: "2028-01-01"})
+	do(admin, "PUT", "projects/"+auditedProject.ID,
+		store.ProjectInput{Name: auditedName, OwnerID: migrated.OwnerID, DepartmentID: front, Status: "进行中", Progress: 75, Deadline: "2028-01-01"}, nil, 200)
+	do(admin, "DELETE", "projects/"+auditedProject.ID, nil, nil, 204)
+	projectLogs := "audit-logs?module=projects&keyword=" + url.QueryEscape(auditedName)
+	var entries store.AuditPage
+	do(admin, "GET", projectLogs+"&pageSize=1&page=2", nil, &entries, 200)
+	if entries.Total != 3 || len(entries.Items) != 1 || entries.Page != 2 || entries.PageSize != 1 {
+		t.Fatalf("audit pagination does not match three successful changes: %#v", entries)
+	}
+	updateLog := entries.Items[0]
+	var beforeProject, afterProject struct {
+		Progress int `json:"progress"`
+	}
+	if updateLog.Action != "update" || updateLog.Result != "success" || updateLog.TargetID != auditedProject.ID ||
+		updateLog.ActorID == nil || *updateLog.ActorID != administrator.ID || updateLog.ActorName != administrator.Name ||
+		json.Unmarshal(updateLog.Before, &beforeProject) != nil || json.Unmarshal(updateLog.After, &afterProject) != nil ||
+		beforeProject.Progress != 25 || afterProject.Progress != 75 {
+		t.Fatalf("missing actor, target, or project snapshots: %#v", updateLog)
+	}
+	isNull := func(raw json.RawMessage) bool { return len(raw) == 0 || string(raw) == "null" }
+	do(admin, "GET", projectLogs+"&action=delete&result=success", nil, &entries, 200)
+	if entries.Total != 1 || len(entries.Items) != 1 || !isNull(entries.Items[0].After) || isNull(entries.Items[0].Before) {
+		t.Fatalf("delete event should have a previous snapshot only: %#v", entries)
+	}
+	do(admin, "GET", projectLogs+"&from=2000-01-01T00:00:00Z&to=2000-01-02T00:00:00Z", nil, &entries, 200)
+	if entries.Total != 0 || entries.Items == nil || len(entries.Items) != 0 {
+		t.Fatalf("unexpected audit time-filtered rows: %#v", entries)
+	}
+
+	readerRole := role("审计只读角色", grant("audit.read", "all"))
+	do(admin, "PUT", "roles/"+id(readerRole.ID), map[string]any{
+		"name": readerRole.Name, "note": "internal-note-should-not-be-audited",
+		"grants": []store.Grant{grant("audit.read", "all"), grant("projects.read", "custom", front)},
+	}, nil, 200)
+	auditReader := client()
+	do(admin, "POST", "users", store.UserInput{Username: "audit-reader", Name: "审计只读用户",
+		DepartmentID: data, Enabled: true, RoleIDs: []int64{readerRole.ID}, Password: password}, nil, 201)
+	login(auditReader, "audit-reader", password, 200)
+	// A project scope in the reader's role does not restrict the enterprise audit permission.
+	do(auditReader, "GET", "audit-logs?module=roles&action=update&keyword="+url.QueryEscape(readerRole.Name), nil, &entries, 200)
+	if entries.Total != 1 || len(entries.Items) != 1 {
+		t.Fatalf("audit reader could not see role update: %#v", entries)
+	}
+	var previous, next struct {
+		Grants []store.Grant `json:"grants"`
+	}
+	if json.Unmarshal(entries.Items[0].Before, &previous) != nil || json.Unmarshal(entries.Items[0].After, &next) != nil ||
+		len(previous.Grants) != 1 || len(next.Grants) != 2 || next.Grants[1].Scope != "custom" ||
+		len(next.Grants[1].DepartmentIDs) != 1 || next.Grants[1].DepartmentIDs[0] != front {
+		t.Fatalf("role snapshots lack complete previous and next grants: %#v %#v", previous, next)
+	}
+	do(auditReader, "GET", "audit-logs?module=projects&action=create&result=failure", nil, &entries, 200)
+	var readOnlyActor store.Principal
+	do(viewer, "GET", "session", nil, &readOnlyActor, 200)
+	var repeated int
+	for _, entry := range entries.Items {
+		if entry.ActorID != nil && *entry.ActorID == readOnlyActor.ID {
+			repeated++
+		}
+		if entry.TargetID != "" || entry.TargetName != "" || !isNull(entry.Before) || !isNull(entry.After) {
+			t.Fatalf("failed change retained request details: %#v", entry)
+		}
+	}
+	if repeated != 1 {
+		t.Fatalf("expected one throttled failure from viewer, got %d", repeated)
+	}
+	start := url.QueryEscape(time.Now().Add(-time.Hour).UTC().Format(time.RFC3339))
+	do(auditReader, "GET", "audit-logs?pageSize=100&todayStart="+start, nil, &entries, 200)
+	serialized, err := json.Marshal(entries)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, secret := range []string{password, "audit-reader", "password_hash", "internal-note-should-not-be-audited"} {
+		if strings.Contains(string(serialized), secret) {
+			t.Fatal("audit logs contain a non-whitelisted credential or field")
+		}
+	}
+	var failures int64
+	for _, entry := range entries.Items {
+		if entry.Result == "failure" {
+			failures++
+		}
+	}
+	if int64(len(entries.Items)) != entries.Total || entries.Stats.Today != entries.Total ||
+		entries.Stats.Failed != failures || entries.Stats.PermissionChanges < 1 {
+		t.Fatalf("audit list and statistics disagree: total=%v stats=%#v", entries.Total, entries.Stats)
+	}
+	for _, query := range []string{"page=0", "pageSize=101", "module=credentials", "result=%2", "page=1&page=2",
+		"from=2026-01-01T00:00:00Z&to=2025-01-01T00:00:00Z", "todayStart=2999-01-01T00:00:00Z", "unknown=1"} {
+		do(admin, "GET", "audit-logs?"+query, nil, nil, 400)
+	}
+
+	// Forcing the audit insert to fail proves the corresponding data write is not committed.
+	check, err := pgx.Connect(ctx, dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer check.Close(ctx)
+	if _, err := check.Exec(ctx, `ALTER TABLE audit_logs ADD CONSTRAINT forced_audit_failure CHECK(target_name <> 'audit atomic fixture')`); err != nil {
+		t.Fatal(err)
+	}
+	do(admin, "POST", "projects", store.ProjectInput{Name: "audit atomic fixture", OwnerID: migrated.OwnerID,
+		DepartmentID: front, Status: "进行中", Progress: 25, Deadline: "2028-01-01"}, nil, 400)
+	var remaining []store.Project
+	do(admin, "GET", "projects?q=audit+atomic+fixture", nil, &remaining, 200)
+	if len(remaining) != 0 {
+		t.Fatal("project was committed without its audit event")
+	}
 	do(admin, "POST", "logout", nil, nil, 204)
 	do(admin, "GET", "session", nil, nil, 401)
 }
