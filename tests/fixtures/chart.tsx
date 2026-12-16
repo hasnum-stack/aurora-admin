@@ -1,6 +1,6 @@
 import { StrictMode, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Chart } from '@/components/Chart';
+import { Chart, useECharts } from '@/components/Chart';
 
 const stats = { ready: 0, option: 0, resize: 0, dispose: 0, click: '' };
 Object.assign(window, { chartStats: stats });
@@ -72,10 +72,57 @@ function Fixture() {
   );
 }
 
+// This component stays mounted while its container attaches, detaches and is replaced.
+const delayedStats = { ready: 0, dispose: 0 };
+Object.assign(window, { delayedChartStats: delayedStats });
+
+function Delayed() {
+  const [host, setHost] = useState(0);
+  const { containerRef } = useECharts({
+    option: {
+      animation: false,
+      xAxis: { type: 'category', data: ['Delayed'] },
+      yAxis: { type: 'value' },
+      series: { type: 'bar', label: { show: true }, data: [host * 10] },
+    },
+    onReady: (chart) => {
+      delayedStats.ready++;
+      const dispose = chart.dispose.bind(chart);
+      chart.dispose = () => {
+        delayedStats.dispose++;
+        dispose();
+      };
+    },
+  });
+  return (
+    <>
+      <button type="button" onClick={() => setHost(host + 1)}>
+        Attach or replace container
+      </button>
+      <button type="button" onClick={() => setHost(0)}>
+        Detach container
+      </button>
+      {host ? (
+        <div
+          key={host}
+          data-host={host}
+          ref={containerRef}
+          role="img"
+          aria-label="Delayed chart fixture"
+          style={{ width: 280, height: 240 }}
+        />
+      ) : (
+        <span>Loading chart container</span>
+      )}
+    </>
+  );
+}
+
 const mount = document.getElementById('root');
 if (!mount) throw new Error('Missing fixture root');
 createRoot(mount).render(
   <StrictMode>
     <Fixture />
+    <Delayed />
   </StrictMode>,
 );
