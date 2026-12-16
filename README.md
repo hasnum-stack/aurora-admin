@@ -1,11 +1,13 @@
 # AURORA Admin
 一个 React 18 + Rsbuild 2 + TypeScript + Ant Design 5 的企业后台模板。数据均为前端模拟，不连接真实业务系统。
 ## 从源码运行
+先安装并配置 [mise](https://mise.jdx.dev/getting-started.html)。本仓库的 `mise.toml` 统一了 Node.js 与 pnpm 版本，本地开发和 GitHub Actions 共用，无须单独安装。
 ```sh
-pnpm install --frozen-lockfile
-pnpm dev
+mise install
+mise exec -- pnpm install --frozen-lockfile
+mise exec -- pnpm dev
 ```
-默认访问 http://localhost:4173。Node.js 22.12+ 或 24 推荐。
+若已启用 `mise activate`，也可以直接运行 `pnpm`。默认访问 http://localhost:4173。
 ```sh
 pnpm typecheck
 pnpm build
@@ -15,10 +17,10 @@ pnpm preview
 - 项目管理：搜索、状态和部门筛选、分页、项目新增 / 编辑 / 删除、详情抽屉、CSV 导出。项目写入本地 localStorage，可在设置页重置。
 - 团队成员、动态记录（模拟列表）、系统设置（会话级保存反馈）。
 - Ant Design ConfigProvider 统一颜色、圆角、字体与组件配置；CSS 仅控制应用自身布局。支持桌面与窄屏预览。
-- 技术栈不包含后端、登录或真实权限系统。统计卡片包含模拟聚合值。
+- 技术栈不包含后端、登录或真实权限系统。统计卡片数量来自本地示例项目，增长百分比为模拟指标。
 
 ## 免安装预览
-直接打开 `aurora-preview.html` 即可离线体验生产构建（需支持现代 JavaScript 的浏览器）。也可以使用 `pnpm preview` 运行随附 dist。所有数据均为演示数据，本地修改不会发送到网络。
+可直接访问 [在线预览](https://hasnum-stack.github.io/aurora-admin/)。如需离线体验，先执行下方生成预览命令，再打开 `aurora-preview.html`。所有数据均为演示数据，本地修改不会发送到网络。
 
 ## 生成和验证预览
 ```sh
