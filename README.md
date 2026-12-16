@@ -72,7 +72,7 @@ import { Chart } from '@/components/Chart';
 />;
 ```
 
-可从同一入口导入 `useECharts`、`EChartsOption` 与事件类型。提供完整、不可原地修改的 option；组件会比较配置内容，业务不必用 `useMemo`。配置中的 formatter 等函数按引用比较；如果每次重新创建它，视为配置变化。事件回调使用最新版本，业务不必用 `useCallback`。容器必须有尺寸，宽高变化自动调整，隐藏为零尺寸时等待恢复，卸载自动释放实例。按需注册集中在 `src/components/Chart/echarts.ts`，当前加载柱状图和 SVG renderer。
+可从同一入口导入 `useECharts`、`EChartsOption` 与事件类型。提供完整、不可原地修改的 option；组件会比较配置内容，业务不必用 `useMemo`。配置中的 formatter 等函数按引用比较；如果每次重新创建它，视为配置变化。事件回调使用最新版本，业务不必用 `useCallback`。容器必须有尺寸，宽高变化自动调整，隐藏为零尺寸时等待恢复。使用 Hook 时直接把回调传给元素（`ref={containerRef}`）；可以等数据就绪后才渲染容器，移除或替换容器时会释放旧实例。按需注册集中在 `src/components/Chart/echarts.ts`，当前加载柱状图和 SVG renderer。
 
 项目列表先按关键词和状态获取完整匹配集，再聚合部门图表及本地筛部门；表格分页不会改变统计。点击柱条可选中或取消部门，也可用下拉筛选。若接入服务端分页，应由后端另外返回同口径的全量部门统计。
 
@@ -113,6 +113,6 @@ pnpm exec rsbuild build --mode development --config build-config/chart-test.conf
 python3 scripts/smoke-chart.py
 ```
 
-这里使用 development 模式，验证 StrictMode 额外一次 setup → cleanup → setup 不会丢失初始化。
+这里使用 development 模式，验证 StrictMode 下正常初始化和释放，以及容器延迟挂载、替换与移除。
 
 GitHub Pages 的发布源选择 GitHub Actions。推送到 `main` 会执行依赖安装、Biome 检查、单测、类型检查、生产构建和发布。路由使用 Hash 模式，静态资源采用相对路径，不需要服务器重写规则。

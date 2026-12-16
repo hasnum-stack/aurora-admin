@@ -1,10 +1,12 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { type RefCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { initChart } from '../echarts';
 import type { ChartClickEvent, ChartConfig, ChartInstance, EChartsOption } from '../types';
 import { equalOption } from './equalOption';
 
 export function useECharts({ option, theme, onClick, onReady }: ChartConfig) {
-  const containerRef = useRef<HTMLDivElement>(null);
+  // Keep the chart tied to the actual DOM node, even when the caller remains mounted.
+  const [element, setElement] = useState<HTMLDivElement | null>(null);
+  const containerRef: RefCallback<HTMLDivElement> = setElement;
   const instanceRef = useRef<ChartInstance | null>(null);
   const latest = useRef({ option, onClick, onReady });
   const syncRef = useRef<((next: EChartsOption) => void) | null>(null);
@@ -14,8 +16,8 @@ export function useECharts({ option, theme, onClick, onReady }: ChartConfig) {
   }, [option, onClick, onReady]);
 
   useEffect(() => {
-    const element = containerRef.current;
     if (!element) return;
+    const node = element;
 
     let previous: EChartsOption | undefined;
     let chart: ChartInstance | undefined;
@@ -27,14 +29,13 @@ export function useECharts({ option, theme, onClick, onReady }: ChartConfig) {
     }
 
     function sync(next = latest.current.option) {
-      if (!element) return;
-      const width = element.clientWidth;
-      const height = element.clientHeight;
+      const width = node.clientWidth;
+      const height = node.clientHeight;
       if (!width || !height) return;
 
       const first = !chart;
       if (!chart) {
-        chart = initChart(element, theme);
+        chart = initChart(node, theme);
         instanceRef.current = chart;
         chart.on('click', handleClick);
       } else if (size.width !== width || size.height !== height) {
@@ -55,7 +56,7 @@ export function useECharts({ option, theme, onClick, onReady }: ChartConfig) {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => sync());
     });
-    observer.observe(element);
+    observer.observe(node);
     function cleanup() {
       observer.disconnect();
       cancelAnimationFrame(frame);
@@ -71,7 +72,7 @@ export function useECharts({ option, theme, onClick, onReady }: ChartConfig) {
       throw error;
     }
     return cleanup;
-  }, [theme]);
+  }, [element, theme]);
 
   useEffect(() => {
     syncRef.current?.(option);
