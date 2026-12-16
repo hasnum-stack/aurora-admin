@@ -1,6 +1,6 @@
 # AURORA Admin
 
-基于 React 19、TypeScript、Ant Design 6 和 Rsbuild 的单页后台模板，使用 React Router 7、ahooks、Zustand 和 Biome。面向现代浏览器。
+基于 React 19、TypeScript、Ant Design 6 和 Rsbuild 的单页后台模板，使用 React Router 7、ahooks、Zustand、ECharts 6 和 Biome。面向现代浏览器。
 
 [在线预览](https://hasnum-stack.github.io/aurora-admin/) · [项目列表](https://hasnum-stack.github.io/aurora-admin/#/list) · [多级路由示例](https://hasnum-stack.github.io/aurora-admin/#/demo/reports/delivery)
 
@@ -31,7 +31,7 @@ src/
   App.tsx                 ConfigProvider、Ant Design App、RouterProvider
   galaxy/                 业务页面，按模块组织
     dashboard/            指标卡、7/30 天任务趋势、状态分布、近期项目
-    list/                 搜索、筛选、分页、增删改查、CSV 导出
+    list/                 部门图表联动、搜索筛选、分页、增删改查、CSV 导出
       components/         项目表格、编辑器
       service.ts          项目接口
       types.ts            业务模型
@@ -43,6 +43,7 @@ src/
   router/                 路由、权限、菜单与面包屑
   layouts/                管理端主布局、响应式导航
   components/             跨页面通用组件
+    Chart/                ECharts 通用组件、Hook 与按需注册
   hooks/                  通用数据加载逻辑
   utils/request.ts        统一 Fetch 请求库
   services/client.ts      选择 API 地址和传输方式
@@ -54,6 +55,26 @@ scripts/                  浏览器冒烟测试、离线导出
 ```
 
 新建模块时，在 `src/galaxy/<模块名>/` 内维护页面、`service.ts`、类型与 CSS Modules；在 `src/router/navigation.tsx` 注册懒加载页面，菜单与面包屑使用同一份路由信息。优先通过组件 props、语义化样式和主题 Token 控制 antd 表现。
+
+## 图表
+
+```tsx
+import { Chart } from '@/components/Chart';
+
+<Chart
+  ariaLabel="项目数量"
+  height={160}
+  option={{
+    xAxis: { type: 'category', data: ['研发', '设计'] },
+    yAxis: { type: 'value' },
+    series: { type: 'bar', data: [5, 3] },
+  }}
+/>;
+```
+
+可从同一入口导入 `useECharts`、`EChartsOption` 与事件类型。提供完整、不可原地修改的 option；组件会比较配置内容，业务不必用 `useMemo`。配置中的 formatter 等函数按引用比较；如果每次重新创建它，视为配置变化。事件回调使用最新版本，业务不必用 `useCallback`。容器必须有尺寸，宽高变化自动调整，隐藏为零尺寸时等待恢复，卸载自动释放实例。按需注册集中在 `src/components/Chart/echarts.ts`，当前加载柱状图和 SVG renderer。
+
+项目列表先按关键词和状态获取完整匹配集，再聚合部门图表及本地筛部门；表格分页不会改变统计。点击柱条可选中或取消部门，也可用下拉筛选。若接入服务端分页，应由后端另外返回同口径的全量部门统计。
 
 ## 接口与数据边界
 
@@ -84,5 +105,14 @@ python3 scripts/smoke.py
 ```
 
 脚本在临时本地端口模拟 GitHub Pages 子路径，覆盖登录、列表、路由刷新、权限和窄屏导航，截图写入 `artifacts/`。
+
+图表实例生命周期可单独回归：
+
+```sh
+pnpm exec rsbuild build --mode development --config build-config/chart-test.config.ts
+python3 scripts/smoke-chart.py
+```
+
+这里使用 development 模式，验证 StrictMode 额外一次 setup → cleanup → setup 不会丢失初始化。
 
 GitHub Pages 的发布源选择 GitHub Actions。推送到 `main` 会执行依赖安装、Biome 检查、单测、类型检查、生产构建和发布。路由使用 Hash 模式，静态资源采用相对路径，不需要服务器重写规则。

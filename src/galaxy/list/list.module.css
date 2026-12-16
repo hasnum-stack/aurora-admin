@@ -57,3 +57,29 @@
     grid-template-columns: 1fr;
   }
 }
+
+.chartTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+}
+.chartTitle svg {
+  color: var(--blue);
+}
+.chartHint {
+  color: var(--muted);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  font-size: 12px;
+  margin: 0 0 4px;
+}
+.chartHint span {
+  color: var(--blue);
+  font-weight: 600;
+}
+.chartPanel {
+  margin-bottom: var(--gap);
+}

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
 import { LoadError, PageHeader, Panel } from '@/components/Shared';
 import { useWorkspaceData } from '@/hooks/useWorkspaceData';
+import { DepartmentChart } from './components/DepartmentChart';
 import { ProjectEditor } from './components/ProjectEditor';
 import ProjectTable from './components/ProjectTable';
 import { exportProjects } from './export';
@@ -13,7 +14,24 @@ import { type ProjectQuery, statuses } from './types';
 export default function ProjectList() {
   const [filters, setFilters] = useState<ProjectQuery>({});
   const [page, setPage] = useState(1);
-  const { projects, members, error, loading, refresh, retry } = useWorkspaceData(filters);
+  // Fetch the text/status match set once. Department is a local facet, not a page slice.
+  const { q, status, team } = filters;
+  const {
+    projects: matches,
+    members,
+    error,
+    loading,
+    refresh,
+    retry,
+  } = useWorkspaceData({ q, status });
+  const departments = [
+    ...new Set([
+      ...members.map((member) => member.team),
+      ...matches.map((project) => project.team),
+      ...(team ? [team] : []),
+    ]),
+  ];
+  const projects = team ? matches.filter((project) => project.team === team) : matches;
   const search = useRef<InputRef>(null);
   const location = useLocation();
   useEffect(() => {
@@ -35,10 +53,20 @@ export default function ProjectList() {
           onSaved={() => {
             // Resetting any active filter already refreshes the query.
             reset();
-            if (Object.values(filters).every((value) => value === undefined)) refresh();
+            if (q === undefined && status === undefined) refresh();
           }}
         />
       </PageHeader>
+      {!error && (!loading || matches.length > 0) && (
+        <div className={styles.chartPanel}>
+          <DepartmentChart
+            departments={departments}
+            matches={matches}
+            selected={team}
+            onSelect={(team) => update({ team })}
+          />
+        </div>
+      )}
       <Panel
         title="项目列表"
         extra={
@@ -73,7 +101,7 @@ export default function ProjectList() {
             placeholder="全部部门"
             allowClear
             value={filters.team}
-            options={[...new Set(members.map((p) => p.team))].map((value) => ({
+            options={departments.map((value) => ({
               value,
               label: value,
             }))}
