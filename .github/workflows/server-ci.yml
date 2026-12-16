@@ -24,7 +24,7 @@ jobs:
         ports:
           - 5432/tcp
         options: >-
-          --health-cmd 'pg_isready -U aurora -d aurora_test'
+          --health-cmd pg_isready
           --health-interval 5s
           --health-timeout 4s
           --health-retries 10
