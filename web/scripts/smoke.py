@@ -76,6 +76,55 @@ with entry_url() as url, sync_playwright() as p:
     def snap(name):
         page.screenshot(path=artifacts / f'{name}.png', full_page=True, animations='disabled')
 
+    def sidebar_metrics(compact):
+        nav = page.get_by_role('navigation', name='主菜单')
+        metrics = nav.evaluate("""nav => {
+          const sidebar = nav.parentElement;
+          const menu = nav.querySelector('[role="menu"]');
+          return {
+            width: sidebar.getBoundingClientRect().width,
+            client: sidebar.clientWidth,
+            scroll: sidebar.scrollWidth,
+            menuRight: menu.getBoundingClientRect().right,
+            sidebarRight: sidebar.getBoundingClientRect().left + sidebar.clientWidth
+          };
+        }""")
+        assert metrics['width'] == (80 if compact else 236), metrics
+        assert metrics['scroll'] <= metrics['client'], metrics
+        assert metrics['menuRight'] <= metrics['sidebarRight'] + 0.5, metrics
+
+    def activity_geometry(check_hover=False):
+        # Inspect every row (including the final active item), but never style Ant Design's internals.
+        avatars = page.locator('main .ant-timeline .ant-avatar')
+        expect(avatars.first).to_be_visible()
+
+        def check():
+            items = avatars.evaluate_all("""els => els.map(el => {
+              const icon = el.getBoundingClientRect();
+              const rail = el.closest('.ant-timeline-item')
+                .querySelector('.ant-timeline-item-rail')?.getBoundingClientRect();
+              const centerX = r => (r.left + r.right) / 2;
+              return {width: icon.width, height: icon.height, center: centerX(icon),
+                radius: getComputedStyle(el).borderTopLeftRadius,
+                railOffset: rail?.height ? Math.abs(centerX(icon) - centerX(rail)) : null};
+            })""")
+            assert len(items) >= 2, items
+            assert any(item['railOffset'] is not None for item in items), items
+            for item in items:
+                assert abs(item['width'] - 32) < 0.5 and abs(item['height'] - 32) < 0.5, items
+                assert item['radius'] == '50%' or item['radius'].endswith('px') and float(item['radius'][:-2]) >= 16, items
+                assert abs(item['center'] - items[0]['center']) <= 1, items
+                assert item['railOffset'] is None or item['railOffset'] <= 1, items
+
+        check()
+        if check_hover:
+            for avatar in avatars.all():
+                # AntD's inset hit-area belongs to the icon wrapper, not the avatar span.
+                wrapper = avatar.locator('xpath=..')
+                wrapper.hover()
+                assert wrapper.evaluate("el => el.matches(':hover')")
+                check()
+
     try:
         page.goto(url)
         heading('登录工作空间')
@@ -168,6 +217,23 @@ with entry_url() as url, sync_playwright() as p:
         heading('团队成员')
         menu('动态记录')
         heading('动态记录')
+        activity_geometry(check_hover=True)
+        page.mouse.move(0, 0)
+        snap('activity')
+        sidebar_metrics(False)
+        button('收起侧栏').click()
+        expect(button('展开侧栏')).to_be_visible()
+        sidebar_metrics(True)
+        snap('sidebar-collapsed')
+        partition = page.get_by_role('navigation', name='主菜单').get_by_role('img', name='partition')
+        partition.hover()
+        page.get_by_role('menuitem', name=re.compile('项目报表')).hover()
+        page.get_by_role('menuitem', name=re.compile('交付进度')).click()
+        heading('交付进度')
+        sidebar_metrics(True)
+        button('展开侧栏').click()
+        expect(button('收起侧栏')).to_be_visible()
+        sidebar_metrics(False)
         menu('系统设置')
         heading('系统设置')
         page.get_by_label('工作空间名称').fill('云端测试')
@@ -199,8 +265,14 @@ with entry_url() as url, sync_playwright() as p:
         expect(facet.locator('svg')).to_be_visible()
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
         snap('mobile-projects')
+        button('打开菜单').click()
+        menu('动态记录')
+        heading('动态记录')
+        activity_geometry()
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        snap('mobile-activity')
         assert not errors, errors
-        print('PASS: login, charts, department facet, filters, CSV, pagination, CRUD, persistence, deep route reload, settings, visitor guard, mobile; no page errors')
+        print('PASS: login, charts, department facet, filters, CSV, pagination, CRUD, persistence, deep route reload, settings, visitor guard, timeline alignment, collapsed submenus, mobile; no page errors')
     except Exception:
         print(page.url, page.locator('body').inner_text()[:1000], errors)
         snap('failure')

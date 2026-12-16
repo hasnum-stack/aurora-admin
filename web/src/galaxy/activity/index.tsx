@@ -1,8 +1,10 @@
 import { useRequest } from 'ahooks';
-import { Timeline } from 'antd';
+import { ConfigProvider, Timeline } from 'antd';
 import { LoadError, Loading, PageHeader, Panel, Person } from '@/components/Shared';
 import { isMock } from '@/services/client';
 import { getActivity } from './service';
+
+const avatarSize = 32;
 
 export default function Activity() {
   const { data, loading, error, refresh } = useRequest(getActivity);
@@ -17,20 +19,30 @@ export default function Activity() {
         {loading ? (
           <Loading />
         ) : (
-          <Timeline
-            style={{ paddingInlineStart: 18, paddingTop: 16 }}
-            items={data?.map((item) => ({
-              icon: <Person name={item.name} color={item.color} size={32} />,
-              content: (
-                <div style={{ marginInlineStart: 15, paddingBottom: 18 }}>
-                  <strong>{item.name}</strong> {item.action}
-                  <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 4 }}>
-                    {item.time}
+          <ConfigProvider
+            theme={{
+              // Timeline treats its last item as the active Step; reserve the same space for both.
+              components: {
+                Timeline: { dotSize: avatarSize },
+                Steps: { dotCurrentSize: avatarSize },
+              },
+            }}
+          >
+            <Timeline
+              style={{ paddingInlineStart: 18, paddingTop: 16 }}
+              items={data?.map((item) => ({
+                icon: <Person name={item.name} color={item.color} size={avatarSize} />,
+                content: (
+                  <div style={{ marginInlineStart: 15, paddingBottom: 18 }}>
+                    <strong>{item.name}</strong> {item.action}
+                    <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 4 }}>
+                      {item.time}
+                    </div>
                   </div>
-                </div>
-              ),
-            }))}
-          />
+                ),
+              }))}
+            />
+          </ConfigProvider>
         )}
       </Panel>
     </>

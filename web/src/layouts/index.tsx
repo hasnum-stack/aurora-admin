@@ -99,7 +99,7 @@ export default function WorkspaceLayout() {
           inlineIndent={19}
           inlineCollapsed={compact}
           items={menuItems(visibleNavigation(navigation, user))}
-          style={{ borderInlineEnd: 0 }}
+          style={{ borderInlineEnd: 0, width: '100%' }}
           selectedKeys={[last?.pathname ?? pathname]}
           openKeys={compact ? undefined : openKeys}
           onOpenChange={setOpenKeys}
