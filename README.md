@@ -1,1 +1,36 @@
-# aurora-admin
+# AURORA Admin
+一个 React 18 + Rsbuild 2 + TypeScript + Ant Design 5 的企业后台模板。数据均为前端模拟，不连接真实业务系统。
+## 从源码运行
+```sh
+pnpm install --frozen-lockfile
+pnpm dev
+```
+默认访问 http://localhost:4173。Node.js 22.12+ 或 24 推荐。
+```sh
+pnpm typecheck
+pnpm build
+pnpm preview
+```
+- 运营概览：统计卡片、项目趋势（切换 7/30 天）、状态分布、近期项目表。
+- 项目管理：搜索、状态和部门筛选、分页、项目新增 / 编辑 / 删除、详情抽屉、CSV 导出。项目写入本地 localStorage，可在设置页重置。
+- 团队成员、动态记录（模拟列表）、系统设置（会话级保存反馈）。
+- Ant Design ConfigProvider 统一颜色、圆角、字体与组件配置；CSS 仅控制应用自身布局。支持桌面与窄屏预览。
+- 技术栈不包含后端、登录或真实权限系统。统计卡片包含模拟聚合值。
+
+## 免安装预览
+直接打开 `aurora-preview.html` 即可离线体验生产构建（需支持现代 JavaScript 的浏览器）。也可以使用 `pnpm preview` 运行随附 dist。所有数据均为演示数据，本地修改不会发送到网络。
+
+## 生成和验证预览
+```sh
+pnpm build
+python3 scripts/export-preview.py
+# 可选：安装 Python playwright 与 Chromium 后执行浏览器冒烟测试
+python3 -m pip install playwright
+python3 -m playwright install chromium
+python3 scripts/smoke.py
+```
+已验证：类型检查、Rsbuild 生产构建、浏览器渲染、项目搜索、新建项目、本地数据刷新保留；浏览器未出现页面运行错误。
+
+## GitHub Pages
+仓库 Settings → Pages → Build and deployment → Source 选择 GitHub Actions。推送到 main 或在 Actions 手动运行 Build and deploy Pages 即可部署。
+启用后预览地址：https://hasnum-stack.github.io/aurora-admin/
