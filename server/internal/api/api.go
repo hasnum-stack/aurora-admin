@@ -59,6 +59,7 @@ func New(db *store.DB, sessionKey []byte) *gin.Engine {
 	protected.GET("/session", func(c *gin.Context) { c.JSON(http.StatusOK, principal(c)) })
 	appearance(protected, db)
 	auditLogs(protected, db)
+	applications(protected, db)
 	listProjects := func(op string) gin.HandlerFunc {
 		return func(c *gin.Context) {
 			f := store.ProjectQuery{Q: strings.TrimSpace(c.Query("q")), Status: c.Query("status"), Team: c.Query("team")}
@@ -159,12 +160,16 @@ func normalize(input *store.ProjectInput) string {
 }
 
 func decode(c *gin.Context, into any) bool {
+	return decodeWithLimit(c, into, 16<<10)
+}
+
+func decodeWithLimit(c *gin.Context, into any, limit int64) bool {
 	contentType, _, _ := mime.ParseMediaType(c.GetHeader("Content-Type"))
 	if contentType != "application/json" {
 		fail(c, http.StatusUnsupportedMediaType, "请发送 JSON")
 		return false
 	}
-	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 16<<10)
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, limit)
 	decoder := json.NewDecoder(c.Request.Body)
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(into); err != nil {
@@ -177,7 +182,12 @@ func decode(c *gin.Context, into any) bool {
 		return false
 	}
 	if err := decoder.Decode(new(any)); err != io.EOF {
-		fail(c, http.StatusBadRequest, "只允许一个 JSON 对象")
+		var max *http.MaxBytesError
+		if errors.As(err, &max) {
+			fail(c, http.StatusRequestEntityTooLarge, "请求内容过大")
+		} else {
+			fail(c, http.StatusBadRequest, "只允许一个 JSON 对象")
+		}
 		return false
 	}
 	return true
@@ -200,7 +210,7 @@ func failure(c *gin.Context, err error) {
 		fail(c, http.StatusNotFound, "记录不存在或不在数据范围内")
 		return
 	}
-	for _, e := range []error{store.ErrDepartmentCycle, store.ErrDepartmentUsed, store.ErrRoleUsed, store.ErrProtectedRole, store.ErrLastAdmin, store.ErrDuplicate} {
+	for _, e := range []error{store.ErrDepartmentCycle, store.ErrDepartmentUsed, store.ErrRoleUsed, store.ErrProtectedRole, store.ErrLastAdmin, store.ErrDuplicate, store.ErrAppConflict} {
 		if errors.Is(err, e) {
 			fail(c, http.StatusConflict, e.Error())
 			return

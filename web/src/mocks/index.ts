@@ -4,6 +4,7 @@ import { type Appearance, defaultAppearance, parseAppearance } from '@/appearanc
 import type { Project, ProjectInput } from '@/galaxy/list/types';
 import { can, useWorkspace } from '@/stores/workspace';
 import type { Transport } from '@/utils/request';
+import { mockApps } from './apps';
 import { appendProjectAudit, queryMockAudit } from './audit';
 import { activity, initialProjects, people } from './data';
 import { mockDepartments, mockPermissions, mockPrincipal, mockRoles, mockUsers } from './org';
@@ -65,6 +66,9 @@ export const mockFetch: Transport = async (req) => {
   if (path === 'logout' && method === 'POST') return noContent();
   const user = useWorkspace.getState().user;
   if (!user) return error('请先登录', 401);
+  if (path === 'app-menu' || path === 'apps' || path.startsWith('apps/')) {
+    return (await mockApps(req, path, user)) ?? error('未匹配的应用接口', 404);
+  }
   if (path === 'appearance') {
     if (method === 'GET')
       return Response.json(

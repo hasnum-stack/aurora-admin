@@ -10,6 +10,7 @@ import {
 } from 'react-router';
 import { AppearanceProvider } from '@/appearance/AppearanceProvider';
 import { Loading } from '@/components/Shared';
+import { AppCatalogProvider } from '@/galaxy/apps/CatalogProvider';
 import { getSession } from '@/galaxy/login/service';
 import WorkspaceLayout from '@/layouts';
 import { isMock } from '@/services/client';
@@ -18,6 +19,8 @@ import { can, useWorkspace } from '@/stores/workspace';
 import { HttpError } from '@/utils/request';
 import { firstPage, type Navigation, navigation, visibleNavigation } from './navigation';
 
+const AppRecords = lazy(() => import('@/galaxy/apps/Records'));
+const AppDesigner = lazy(() => import('@/galaxy/apps/Designer'));
 const Login = lazy(() => import('@/galaxy/login'));
 
 function RequireSession() {
@@ -96,7 +99,9 @@ function RequireSession() {
     );
   return user ? (
     <AppearanceProvider owner={user.id}>
-      <WorkspaceLayout />
+      <AppCatalogProvider key={user.id}>
+        <WorkspaceLayout />
+      </AppCatalogProvider>
     </AppearanceProvider>
   ) : (
     <Navigate to="/login" state={{ from: pathname + search }} replace />
@@ -177,6 +182,8 @@ export const router = createHashRouter([
         children: [
           { index: true, element: <Landing /> },
           ...makeRoutes(navigation),
+          { path: 'apps/:appId', element: <AppRecords /> },
+          { path: 'apps/:appId/design', element: <AppDesigner /> },
           {
             path: '*',
             handle: '未找到页面',

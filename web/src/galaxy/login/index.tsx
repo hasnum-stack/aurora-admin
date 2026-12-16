@@ -26,9 +26,13 @@ export default function Login() {
     document.title = '登录 · AURORA';
   }, []);
   if (user) {
-    const target = isVisiblePage(visibleNavigation(navigation, user), from.split('?')[0])
-      ? from
-      : '/';
+    const pathname = from.split('?')[0];
+    // Dynamic deep links are authorized by the fresh app catalog and API after login.
+    const target =
+      /^\/apps\/[1-9]\d*(?:\/design)?$/.test(pathname) ||
+      isVisiblePage(visibleNavigation(navigation, user), pathname)
+        ? from
+        : '/';
     return <Navigate to={target} replace />;
   }
   return (

@@ -28,8 +28,8 @@ func parseAuditFilter(query url.Values, now time.Time) (store.AuditFilter, bool)
 		}
 	}
 	if len(f.Keyword) > 640 || !utf8.ValidString(f.Keyword) || utf8.RuneCountInString(f.Keyword) > 160 || strings.ContainsRune(f.Keyword, 0) ||
-		!slices.Contains([]string{"", "projects", "departments", "users", "roles"}, f.Module) ||
-		!slices.Contains([]string{"", "create", "update", "delete", "disable", "enable"}, f.Action) ||
+		!slices.Contains([]string{"", "projects", "departments", "users", "roles", "apps", "app_menu", "app_records"}, f.Module) ||
+		!slices.Contains([]string{"", "create", "update", "delete", "disable", "enable", "publish", "grant"}, f.Action) ||
 		!slices.Contains([]string{"", "success", "failure"}, f.Result) {
 		return f, false
 	}

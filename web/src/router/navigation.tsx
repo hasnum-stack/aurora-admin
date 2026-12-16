@@ -1,5 +1,6 @@
 import {
   ApartmentOutlined,
+  AppstoreOutlined,
   AuditOutlined,
   DashboardOutlined,
   FileSearchOutlined,
@@ -27,6 +28,7 @@ const Dashboard = lazy(() => import('@/galaxy/dashboard'));
 const List = lazy(() => import('@/galaxy/list'));
 const Team = lazy(() => import('@/galaxy/team'));
 const Activity = lazy(() => import('@/galaxy/activity'));
+const AppCenter = lazy(() => import('@/galaxy/apps'));
 const Audit = lazy(() => import('@/galaxy/audit'));
 const Settings = lazy(() => import('@/galaxy/settings'));
 const Departments = lazy(() => import('@/galaxy/org/departments'));
@@ -120,6 +122,12 @@ export const navigation: Navigation[] = [
     icon: <SettingOutlined />,
     page: <Settings />,
     permission: 'menu.settings',
+  },
+  {
+    path: 'apps',
+    label: '应用中心',
+    icon: <AppstoreOutlined />,
+    page: <AppCenter />,
   },
 ];
 

@@ -2,6 +2,7 @@ import {
   BellOutlined,
   CheckCircleFilled,
   DownOutlined,
+  FolderOutlined,
   GlobalOutlined,
   LogoutOutlined,
   MenuFoldOutlined,
@@ -27,6 +28,10 @@ import { Suspense, useEffect, useState } from 'react';
 import { Link, Outlet, useLocation, useMatches, useNavigate } from 'react-router';
 import { AppearanceControl } from '@/appearance/AppearanceControl';
 import { Brand, Loading } from '@/components/Shared';
+import { useAppCatalog } from '@/galaxy/apps/CatalogProvider';
+import { appPath } from '@/galaxy/apps/model';
+import type { FormApp, MenuNode } from '@/galaxy/apps/types';
+import { AppIcon } from '@/galaxy/apps/visuals';
 import { logout } from '@/galaxy/login/service';
 import { type Navigation, navigation, visibleNavigation } from '@/router/navigation';
 import { isMock } from '@/services/client';
@@ -41,6 +46,31 @@ function menuItems(nodes: Navigation[], parent = ''): MenuProps['items'] {
   });
 }
 
+function dynamicMenuItems(menu: MenuNode[], apps: FormApp[]): NonNullable<MenuProps['items']> {
+  return menu.flatMap((node) => {
+    if (node.appId === undefined)
+      return [
+        {
+          key: `@app-group:${node.id}`,
+          label: node.name,
+          icon: <FolderOutlined />,
+          children: dynamicMenuItems(node.children ?? [], apps),
+        },
+      ];
+    const published = apps.find(({ id, version }) => node.appId === id && version > 0);
+    return published
+      ? [{ key: appPath(published.id), label: node.name, icon: <AppIcon icon={published.icon} /> }]
+      : [];
+  });
+}
+function findGroups(menu: MenuNode[], id: number): string[] | undefined {
+  for (const node of menu) {
+    if (node.appId === id) return [];
+    const nested = node.children && findGroups(node.children, id);
+    if (nested) return [`@app-group:${node.id}`, ...nested];
+  }
+}
+
 export default function WorkspaceLayout() {
   const { user, setUser, preferences } = useWorkspace();
   const { message } = App.useApp();
@@ -49,6 +79,22 @@ export default function WorkspaceLayout() {
   const crumbs = useMatches().filter((m) => typeof m.handle === 'string');
   const [last] = crumbs.slice(-1);
   const parents = crumbs.slice(0, -1).map((m) => m.pathname);
+  const { data: catalog } = useAppCatalog();
+  const match = pathname.match(/^\/apps\/(\d+)(\/design)?$/);
+  const currentApp = match && catalog?.apps.find(({ id }) => id === Number(match[1]));
+  const appDesign = !!match?.[2];
+  const activeTitle = currentApp
+    ? `${currentApp.name}${appDesign ? ' · 表单设计' : ''}`
+    : match
+      ? '表单应用'
+      : String(last?.handle ?? '工作空间');
+  const selectedPath = currentApp
+    ? appDesign
+      ? '/apps'
+      : appPath(currentApp.id)
+    : (last?.pathname ?? pathname);
+  const groupKey =
+    currentApp && !appDesign ? findGroups(catalog?.menu ?? [], currentApp.id)?.join('/') : '';
   const mobile = useMediaQuery('(max-width: 960px)');
   const [collapsed, setCollapsed] = useState(false);
   const [open, setOpen] = useState(false);
@@ -57,13 +103,17 @@ export default function WorkspaceLayout() {
   const admin = user?.securityAdmin;
   useEffect(() => {
     setOpen(false);
-    const parts = pathname.split('/').filter(Boolean);
-    setOpenKeys(parts.slice(0, -1).map((_, i) => `/${parts.slice(0, i + 1).join('/')}`));
     window.scrollTo(0, 0);
-  }, [pathname]);
+    const parts = pathname.split('/').filter(Boolean);
+    setOpenKeys(
+      groupKey
+        ? groupKey.split('/')
+        : parts.slice(0, -1).map((_, i) => `/${parts.slice(0, i + 1).join('/')}`),
+    );
+  }, [pathname, groupKey]);
   useEffect(() => {
-    document.title = `${String(last?.handle ?? '工作空间')} · AURORA`;
-  }, [last?.handle]);
+    document.title = `${activeTitle} · AURORA`;
+  }, [activeTitle]);
   const go = (to: string) => {
     setOpen(false);
     navigate(to);
@@ -99,9 +149,12 @@ export default function WorkspaceLayout() {
           mode="inline"
           inlineIndent={19}
           inlineCollapsed={compact}
-          items={menuItems(visibleNavigation(navigation, user))}
+          items={[
+            ...(menuItems(visibleNavigation(navigation, user)) ?? []),
+            ...dynamicMenuItems(catalog?.menu ?? [], catalog?.apps ?? []),
+          ]}
           style={{ borderInlineEnd: 0, width: '100%' }}
-          selectedKeys={[last?.pathname ?? pathname]}
+          selectedKeys={[selectedPath]}
           openKeys={compact ? undefined : openKeys}
           onOpenChange={setOpenKeys}
           onClick={({ key }) => go(key)}
@@ -122,7 +175,7 @@ export default function WorkspaceLayout() {
             icon={compact ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
             onClick={() => {
               setCollapsed(!collapsed);
-              setOpenKeys(parents);
+              setOpenKeys(groupKey ? groupKey.split('/') : parents);
             }}
           >
             {!compact && '收起导航'}
@@ -163,10 +216,13 @@ export default function WorkspaceLayout() {
             separator={<RightOutlined style={{ fontSize: 9 }} />}
             items={
               mobile
-                ? [{ title: String(last?.handle ?? '工作空间') }]
+                ? [{ title: activeTitle }]
                 : [
                     { title: <Link to="/">工作空间</Link> },
                     ...crumbs.map((m) => ({ title: String(m.handle) })),
+                    ...(match
+                      ? [{ title: <Link to="/apps">应用中心</Link> }, { title: activeTitle }]
+                      : []),
                   ]
             }
           />

@@ -46,7 +46,10 @@ type AuditPage struct {
 	Stats    AuditStats   `json:"stats"`
 }
 
-var auditTargetType = map[string]string{"projects": "project", "departments": "department", "users": "user", "roles": "role"}
+var auditTargetType = map[string]string{
+	"projects": "project", "departments": "department", "users": "user", "roles": "role",
+	"apps": "app", "app_menu": "app_menu", "app_records": "app_record",
+}
 
 // Only pass explicitly assembled, whitelisted snapshots here, never a request or credential model.
 func recordAudit(ctx context.Context, tx pgx.Tx, actor Principal, module, action, targetID, name string, before, after any, permissionChanged bool) error {

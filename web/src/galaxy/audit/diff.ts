@@ -15,6 +15,13 @@ export const fieldLabels: Record<string, string> = {
   enabled: '账号状态',
   roleIds: '分配角色',
   grants: '授权详情',
+  version: '表单版本',
+  revision: '修订号',
+  fieldCount: '字段数',
+  readRoleIds: '只读角色 ID',
+  writeRoleIds: '填写角色 ID',
+  nodeCount: '菜单节点数',
+  appId: '应用 ID',
 };
 
 const permissionTitles: Record<string, string> = {

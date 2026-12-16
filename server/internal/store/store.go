@@ -17,6 +17,9 @@ var appearanceSchema string
 //go:embed sql/004_audit.sql
 var auditSchema string
 
+//go:embed sql/005_apps.sql
+var appsSchema string
+
 type DB struct {
 	pool *pgxpool.Pool
 }
@@ -98,6 +101,17 @@ func (d *DB) Migrate(ctx context.Context) error {
 			return err
 		}
 		if _, err := tx.Exec(ctx, "INSERT INTO schema_migrations(version) VALUES(4)"); err != nil {
+			return err
+		}
+	}
+	if err := tx.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM schema_migrations WHERE version = 5)").Scan(&applied); err != nil {
+		return err
+	}
+	if !applied {
+		if _, err := tx.Exec(ctx, appsSchema); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, "INSERT INTO schema_migrations(version) VALUES(5)"); err != nil {
 			return err
 		}
 	}

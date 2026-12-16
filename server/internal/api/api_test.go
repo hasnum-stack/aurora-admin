@@ -528,6 +528,7 @@ func TestOrgRBACPostgres(t *testing.T) {
 	if len(remaining) != 0 {
 		t.Fatal("project was committed without its audit event")
 	}
+	testFormApplications(t, do, admin, viewer, check, ctx)
 	do(admin, "POST", "logout", nil, nil, 204)
 	do(admin, "GET", "session", nil, nil, 401)
 }
