@@ -34,3 +34,5 @@ python3 scripts/smoke.py
 ## GitHub Pages
 仓库 Settings → Pages → Build and deployment → Source 选择 GitHub Actions。推送到 main 或在 Actions 手动运行 Build and deploy Pages 即可部署。
 启用后预览地址：https://hasnum-stack.github.io/aurora-admin/
+
+首轮 Pages 发布：先启用 GitHub Actions 发布源，再提交变更触发构建，或在 Actions 页手动运行工作流。
