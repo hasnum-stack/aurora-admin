@@ -54,6 +54,19 @@ with entry_url() as url, sync_playwright() as p:
     def button(name):
         return page.get_by_role('button', name=re.compile(name))
 
+    def login(role):
+        if os.getenv('AURORA_URL'):
+            page.get_by_label('登录账号').fill(role)
+            page.get_by_label('密码', exact=True).fill(
+                os.environ.get('AURORA_TEST_ADMIN_PASSWORD', 'Aurora-Admin-2026!') if role == 'admin'
+                else os.environ.get('AURORA_TEST_VIEWER_PASSWORD', 'Aurora-Viewer-2026!')
+            )
+            button('登录工作空间').click()
+        else:
+            if role == 'viewer':
+                page.get_by_text('只读访客', exact=True).click()
+            button('进入演示').click()
+
     def heading(name):
         expect(page.get_by_role('heading', name=name, exact=True)).to_be_visible()
 
@@ -67,7 +80,7 @@ with entry_url() as url, sync_playwright() as p:
         page.goto(url)
         heading('登录工作空间')
         snap('login')
-        button('进入演示').click()
+        login('admin')
         heading('运营概览')
         expect(page.get_by_text('智能客服工作台', exact=True)).to_be_visible()
         chart = page.get_by_label(re.compile(r'新增和完成(任务|项目)趋势'))
@@ -119,6 +132,9 @@ with entry_url() as url, sync_playwright() as p:
         search.fill('不存在的项目')
         button('新建项目').click()
         page.get_by_placeholder('输入项目名称').fill('自动化测试项目')
+        if os.getenv('AURORA_URL'):
+            page.get_by_role('dialog').get_by_role('combobox', name='所属部门').click()
+            page.get_by_text('AURORA 工作空间 / 前端研发', exact=True).last.click()
         button('创建项目').click()
         created = page.get_by_text('自动化测试项目',exact=True)
         expect(created).to_be_visible()
@@ -162,8 +178,9 @@ with entry_url() as url, sync_playwright() as p:
         heading('登录工作空间')
         page.goto(url+'#/settings')
         expect(page).to_have_url(url+'#/login')
-        page.get_by_text('只读访客',exact=True).click()
-        button('进入演示').click()
+        login('viewer')
+        heading('运营概览')
+        page.goto(url+'#/settings')
         expect(page.get_by_text('没有访问权限',exact=True)).to_be_visible()
         menu('项目管理')
         heading('项目管理')

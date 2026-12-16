@@ -21,7 +21,7 @@ const palette = ['#416bfa', '#37b497', '#adbee5', '#f2af53'];
 
 export default function Dashboard() {
   const navigate = useNavigate();
-  const { projects, members, loading, error, retry, refresh } = useWorkspaceData();
+  const { projects, members, departments, loading, error, retry, refresh } = useWorkspaceData();
   if (error) return <LoadError error={error} retry={retry} />;
   if (loading && !members.length) return <Loading />;
   const counts = statuses.map((status) => projects.filter((p) => p.status === status).length);
@@ -70,7 +70,7 @@ export default function Dashboard() {
           <span className={styles.date}>
             <CalendarOutlined /> {dayjs().format('YYYY.MM.DD')}
           </span>
-          <ProjectEditor members={members} onSaved={refresh} />
+          <ProjectEditor members={members} departments={departments} onSaved={refresh} />
         </Space>
       </PageHeader>
       <section className={styles.metrics} aria-label="运营指标">
@@ -130,6 +130,7 @@ export default function Dashboard() {
         <ProjectTable
           projects={projects.slice(0, 5)}
           members={members}
+          departments={departments}
           loading={loading}
           refresh={refresh}
         />

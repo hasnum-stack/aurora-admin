@@ -1,22 +1,22 @@
 import { useRequest } from 'ahooks';
-import { getProjects } from '@/galaxy/list/service';
+import { getProjectOptions, getProjects } from '@/galaxy/list/service';
 import type { ProjectQuery } from '@/galaxy/list/types';
-import { getTeam } from '@/galaxy/team/service';
 
-export function useWorkspaceData({ q, status, team }: ProjectQuery = {}) {
-  const projects = useRequest(() => getProjects({ q, status, team }), {
-    refreshDeps: [q, status, team],
+export function useWorkspaceData({ q, status, team, departmentId }: ProjectQuery = {}) {
+  const projects = useRequest(() => getProjects({ q, status, team, departmentId }), {
+    refreshDeps: [q, status, team, departmentId],
   });
-  const members = useRequest(getTeam);
+  const options = useRequest(getProjectOptions);
   return {
     projects: projects.data ?? [],
-    members: members.data ?? [],
-    loading: projects.loading || members.loading,
-    error: projects.error || members.error,
+    members: options.data?.members ?? [],
+    departments: options.data?.departments ?? [],
+    loading: projects.loading || options.loading,
+    error: projects.error || options.error,
     refresh: projects.refresh,
     retry() {
       projects.refresh();
-      members.refresh();
+      options.refresh();
     },
   };
 }

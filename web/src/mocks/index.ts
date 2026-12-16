@@ -1,8 +1,9 @@
 import dayjs from 'dayjs';
 import type { Project, ProjectInput } from '@/galaxy/list/types';
-import { useWorkspace } from '@/stores/workspace';
+import { can, useWorkspace } from '@/stores/workspace';
 import type { Transport } from '@/utils/request';
 import { activity, initialProjects, people } from './data';
+import { mockDepartments, mockPermissions, mockPrincipal, mockRoles, mockUsers } from './org';
 
 const storageKey = 'aurora-projects-v1';
 function load(): Project[] {
@@ -10,7 +11,12 @@ function load(): Project[] {
     const saved = localStorage.getItem(storageKey);
     if (saved) {
       const items: unknown = JSON.parse(saved);
-      if (Array.isArray(items)) return items;
+      if (Array.isArray(items))
+        return (items as Project[]).map((p) => ({
+          ...p,
+          ownerId: p.ownerId ?? people.find((m) => m.name === p.owner)?.id ?? 1,
+          departmentId: p.departmentId ?? mockDepartments.find((d) => d.name === p.team)?.id ?? 1,
+        }));
     }
   } catch {
     // In restricted browsers keep the demo usable without local storage.
@@ -50,31 +56,45 @@ export const mockFetch: Transport = async (req) => {
   if (path === 'login' && method === 'POST') {
     const { role } = await req.json();
     if (role !== 'admin' && role !== 'viewer') return error('请选择演示身份', 400);
-    return Response.json({ role, name: role === 'admin' ? 'Hasnum' : '访客' });
+    return Response.json(mockPrincipal(role));
   }
   if (path === 'logout' && method === 'POST') return noContent();
   const user = useWorkspace.getState().user;
   if (!user) return error('请先登录', 401);
   if (method === 'GET') {
-    if (path === 'team') return Response.json(people);
-    if (path === 'activity') return Response.json(activity);
-    if (path === 'trend') return Response.json(trend(Number(searchParams.get('days'))));
-    if (path === 'projects') {
+    if (path === 'session') return Response.json(user);
+    if (path === 'departments' && can(user, 'departments.read'))
+      return Response.json(mockDepartments);
+    if (path === 'roles' && can(user, 'roles.read')) return Response.json(mockRoles);
+    if (path === 'users' && can(user, 'users.read')) return Response.json(mockUsers);
+    if (path === 'permissions' && can(user, 'roles.read')) return Response.json(mockPermissions);
+    if (path === 'projects/options' && can(user, 'projects.read'))
+      return Response.json({ members: people, departments: mockDepartments });
+    if (path === 'team' && can(user, 'team.read')) return Response.json(people);
+    if (path === 'activity' && can(user, 'activity.read')) return Response.json(activity);
+    if (path === 'trend' && can(user, 'projects.read'))
+      return Response.json(trend(Number(searchParams.get('days'))));
+    if (
+      (path === 'projects' && can(user, 'projects.read')) ||
+      (path === 'projects/export' && can(user, 'projects.export'))
+    ) {
       const q = searchParams.get('q')?.trim().toLowerCase();
       const status = searchParams.get('status');
       const team = searchParams.get('team');
+      const departmentId = Number(searchParams.get('departmentId'));
       return Response.json(
         projects.filter(
           (p) =>
             (!status || p.status === status) &&
             (!team || p.team === team) &&
+            (!departmentId || p.departmentId === departmentId) &&
             (!q ||
               [p.name, p.owner, p.team, p.code].some((value) => value.toLowerCase().includes(q))),
         ),
       );
     }
   }
-  if (user.role !== 'admin') return error('访客仅可查看数据', 403);
+  if (!user.securityAdmin) return error('访客仅可查看数据', 403);
   if (path === 'projects/reset' && method === 'POST') {
     save(initialProjects);
     return noContent();

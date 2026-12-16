@@ -4,7 +4,7 @@
 
 ## 启动与恢复
 
-在仓库选择 **Code → Codespaces → New with options**，选择本分支和个人 **2 核**机器，确认在免费额度内再创建。也可在带 Docker 的 VS Code 中打开 Dev Container。首次自动构建、启动和初始化，打开 **Ports → 8080**，确认是 **Private**，在浏览器新标签页打开。用完可在 Codespaces 列表中手动 **Stop**，下次打开同一个环境。
+在仓库选择 **Code → Codespaces → New with options**，选择本分支和个人 **2 核**机器，确认在免费额度内再创建。也可在带 Docker 的 VS Code 中打开 Dev Container。首次自动构建、启动和初始化，打开 **Ports → 8080**，确认是 **Private**，在浏览器新标签页打开。首次初始化后用示例账号 `admin / Aurora-Admin-2026!` 登录；只读账号为 `viewer / Aurora-Viewer-2026!`。只在你自己的私有环境使用，建议更换默认密码。用完可在 Codespaces 列表中手动 **Stop**，下次打开同一个环境。
 
 本机 Docker（不用 VS Code）：
 
@@ -38,7 +38,7 @@ PUBLIC_API_BASE=/api pnpm dev
 
 ## 数据与备份
 
-初始化 SQL 只执行一次，以后重启不会补回已删除记录。数据位于 `pg-data` 命名卷；不要执行 `docker compose down -v`，删除或重建 Codespace 前先备份并下载至本机：
+每个版本的初始化 SQL 只执行一次，以后重启不会补回已删除记录；组织权限迁移会保留现有项目。数据位于 `pg-data` 命名卷；不要执行 `docker compose down -v`，删除或重建 Codespace 前先备份并下载至本机：
 
 ```sh
 pg_dump -Fc aurora -f aurora.dump.local

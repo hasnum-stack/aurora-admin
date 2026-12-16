@@ -5,26 +5,31 @@ import {
   SafetyCertificateOutlined,
 } from '@ant-design/icons';
 import { useRequest } from 'ahooks';
-import { Alert, Button, Segmented } from 'antd';
+import { Alert, Button, Form, Input, Segmented } from 'antd';
 import { useEffect, useState } from 'react';
 import { Navigate, useLocation } from 'react-router';
 import { Brand } from '@/components/Shared';
+import { isVisiblePage, navigation, visibleNavigation } from '@/router/navigation';
 import { isMock } from '@/services/client';
 import { type Role, useWorkspace } from '@/stores/workspace';
 import styles from './login.module.css';
-import { login } from './service';
+import { type Credentials, login } from './service';
 
 export default function Login() {
   const { user, setUser } = useWorkspace();
   const [role, setRole] = useState<Role>('admin');
   const { state } = useLocation();
-  const from =
-    typeof state?.from === 'string' && /^\/(?!\/)/.test(state.from) ? state.from : '/dashboard';
+  const from = typeof state?.from === 'string' && /^\/(?!\/)/.test(state.from) ? state.from : '/';
   const { run, loading, error } = useRequest(login, { manual: true, onSuccess: setUser });
   useEffect(() => {
     document.title = '登录 · AURORA';
   }, []);
-  if (user) return <Navigate to={from} replace />;
+  if (user) {
+    const target = isVisiblePage(visibleNavigation(navigation, user), from.split('?')[0])
+      ? from
+      : '/';
+    return <Navigate to={target} replace />;
+  }
   return (
     <main className={styles.page}>
       <section className={styles.card}>
@@ -71,35 +76,55 @@ export default function Login() {
         <div className={styles.form}>
           <Brand />
           <h1>登录工作空间</h1>
-          <p>选择演示身份，无需账号或密码。</p>
-          <Segmented<Role>
-            block
-            size="large"
-            disabled={loading}
-            value={role}
-            onChange={setRole}
-            options={[
-              { label: '管理员', value: 'admin', icon: <SafetyCertificateOutlined /> },
-              { label: '只读访客', value: 'viewer', icon: <EyeOutlined /> },
-            ]}
-          />
-          <Button
-            block
-            type="primary"
-            size="large"
-            loading={loading}
-            icon={<ArrowRightOutlined />}
-            iconPlacement="end"
-            onClick={() => run(role)}
-          >
-            进入演示
-          </Button>
+          <p>{isMock ? '选择演示身份，无需账号或密码。' : '请输入工作空间账号和密码。'}</p>
+          {isMock ? (
+            <>
+              <Segmented<Role>
+                block
+                size="large"
+                disabled={loading}
+                value={role}
+                onChange={setRole}
+                options={[
+                  { label: '管理员', value: 'admin', icon: <SafetyCertificateOutlined /> },
+                  { label: '只读访客', value: 'viewer', icon: <EyeOutlined /> },
+                ]}
+              />
+              <Button
+                block
+                type="primary"
+                size="large"
+                loading={loading}
+                icon={<ArrowRightOutlined />}
+                iconPlacement="end"
+                onClick={() => run(role)}
+              >
+                进入演示
+              </Button>
+            </>
+          ) : (
+            <Form<Credentials>
+              layout="vertical"
+              onFinish={(values) => run(values)}
+              requiredMark={false}
+            >
+              <Form.Item name="username" label="登录账号" rules={[{ required: true }]}>
+                <Input autoComplete="username" placeholder="输入账号" />
+              </Form.Item>
+              <Form.Item name="password" label="密码" rules={[{ required: true }]}>
+                <Input.Password autoComplete="current-password" placeholder="输入密码" />
+              </Form.Item>
+              <Button type="primary" htmlType="submit" block loading={loading}>
+                登录工作空间
+              </Button>
+            </Form>
+          )}
           {error && <Alert type="error" title={error.message} />}
           <small>
             <LockOutlined />{' '}
             {isMock
               ? '模拟登录 · 演示数据仅保存在本机浏览器'
-              : '演示登录 · 数据由已配置的 API 提供'}
+              : '私有开发环境 · 请勿上传真实业务数据'}
           </small>
         </div>
       </section>

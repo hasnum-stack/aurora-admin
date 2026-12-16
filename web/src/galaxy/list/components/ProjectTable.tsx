@@ -13,8 +13,9 @@ import {
 } from 'antd';
 import { useState } from 'react';
 import { Person, ProjectMark } from '@/components/Shared';
+import type { Department } from '@/galaxy/org/types';
 import type { Member } from '@/galaxy/team/service';
-import { useWorkspace } from '@/stores/workspace';
+import { can, useWorkspace } from '@/stores/workspace';
 import styles from '../list.module.css';
 import { removeProject } from '../service';
 import type { Project, Status } from '../types';
@@ -33,6 +34,7 @@ function StatusBadge({ status }: { status: Status }) {
 type TableProps = {
   projects: Project[];
   members: Member[];
+  departments: Department[];
   refresh: () => void;
   loading: boolean;
   page?: number;
@@ -41,13 +43,16 @@ type TableProps = {
 export default function ProjectTable({
   projects,
   members,
+  departments,
   loading,
   refresh,
   page,
   onPageChange,
 }: TableProps) {
   const { modal, message } = App.useApp();
-  const admin = useWorkspace((s) => s.user?.role === 'admin');
+  const user = useWorkspace((s) => s.user);
+  const edit = can(user, 'projects.update');
+  const remove = can(user, 'projects.delete');
   const [selected, setSelected] = useState<string>();
   const detail = projects.find((p) => p.id === selected);
   function confirmDelete(project: Project) {
@@ -89,9 +94,9 @@ export default function ProjectTable({
       title: '负责人',
       dataIndex: 'owner',
       width: 112,
-      render: (name: string) => (
+      render: (name: string, p) => (
         <Space size={8}>
-          <Person name={name} color={members.find((m) => m.name === name)?.color} />
+          <Person name={name} color={members.find((m) => m.id === p.ownerId)?.color} />
           {name}
         </Space>
       ),
@@ -126,9 +131,14 @@ export default function ProjectTable({
       key: 'action',
       width: 108,
       render: (_, p) =>
-        admin ? (
+        edit || remove ? (
           <Space size={4}>
-            <ProjectEditor project={p} members={members} onSaved={refresh} />
+            <ProjectEditor
+              project={p}
+              members={members}
+              departments={departments}
+              onSaved={refresh}
+            />
             <Dropdown
               trigger={['click']}
               menu={{
@@ -139,13 +149,17 @@ export default function ProjectTable({
                     label: '查看详情',
                     onClick: () => setSelected(p.id),
                   },
-                  {
-                    key: 'delete',
-                    icon: <DeleteOutlined />,
-                    label: '删除',
-                    danger: true,
-                    onClick: () => confirmDelete(p),
-                  },
+                  ...(remove
+                    ? [
+                        {
+                          key: 'delete',
+                          icon: <DeleteOutlined />,
+                          label: '删除',
+                          danger: true,
+                          onClick: () => confirmDelete(p),
+                        },
+                      ]
+                    : []),
                 ],
               }}
             >
@@ -189,7 +203,16 @@ export default function ProjectTable({
         open={!!detail}
         size={420}
         onClose={() => setSelected(undefined)}
-        extra={detail && <ProjectEditor project={detail} members={members} onSaved={refresh} />}
+        extra={
+          detail && (
+            <ProjectEditor
+              project={detail}
+              members={members}
+              departments={departments}
+              onSaved={refresh}
+            />
+          )
+        }
       >
         {detail && (
           <>

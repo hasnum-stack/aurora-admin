@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
@@ -15,77 +17,127 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/hasnum-stack/aurora-admin/server/internal/store"
+	"github.com/jackc/pgx/v5"
 )
 
 func TestDemoSession(t *testing.T) {
-	s := sessions{key: []byte(strings.Repeat("x", 32))}
+	s := sessions{key: bytes.Repeat([]byte{10}, 32)}
 	now := time.Unix(1780000000, 0)
-	token := s.token("viewer", now)
-	if s.role(token, now) != "viewer" || s.role(token, now.Add(sessionDuration)) != "" {
-		t.Fatal("incorrect role or expiry")
+	token := s.token(4, 2, now)
+	if id, version := s.verify(token, now); id != 4 || version != 2 {
+		t.Fatal("incorrect identity")
 	}
-	if s.role(strings.Replace(token, "viewer.", "admin.", 1), now) != "" {
-		t.Fatal("accepted a modified role")
+	if id, _ := s.verify(token, now.Add(sessionDuration)); id != 0 {
+		t.Fatal("expired session accepted")
+	}
+	if id, _ := s.verify(strings.Replace(token, "4.2.", "1.2.", 1), now); id != 0 {
+		t.Fatal("tampered identity accepted")
 	}
 }
 
 func TestProjectInput(t *testing.T) {
-	p := store.ProjectInput{Name: " 示范 ", Owner: "林晓", Team: "前端研发", Status: "进行中", Progress: 55, Deadline: "2028-02-29"}
-	if message := normalize(&p); message != "" || p.Name != "示范" {
-		t.Fatalf("unexpected normalization: %q, %#v", message, p)
+	p := store.ProjectInput{Name: " 示例 ", OwnerID: 1, DepartmentID: 1, Status: "进行中", Progress: 55, Deadline: "2028-02-29"}
+	if msg := normalize(&p); msg != "" || p.Name != "示例" {
+		t.Fatalf("unexpected validation: %q", msg)
 	}
 	p.Deadline = "2027-02-29"
 	if normalize(&p) == "" {
-		t.Fatal("accepted a non-existent date")
+		t.Fatal("accepted invalid date")
 	}
 	p.Deadline, p.Status = "2028-02-29", "已完成"
 	if normalize(&p) == "" {
-		t.Fatal("accepted an inconsistent status/percentage")
+		t.Fatal("accepted inconsistent status/progress")
 	}
 }
 
-func TestPostgresAPI(t *testing.T) {
+// Keep integration tests isolated even when repeatedly run against the same disposable database.
+func TestOrgRBACPostgres(t *testing.T) {
 	dsn := os.Getenv("AURORA_TEST_DSN")
 	if dsn == "" {
-		t.Skip("set AURORA_TEST_DSN to a disposable test database")
+		t.Skip("set AURORA_TEST_DSN to a disposable PostgreSQL database")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
+	base, err := pgx.Connect(ctx, dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer base.Close(ctx)
+	schema := fmt.Sprintf("aurora_test_%d", time.Now().UnixNano())
+	if _, err = base.Exec(ctx, "CREATE SCHEMA "+schema); err != nil {
+		t.Fatal(err)
+	}
+	defer base.Exec(context.Background(), "DROP SCHEMA "+schema+" CASCADE")
+	if strings.HasPrefix(dsn, "postgres") {
+		u, err := url.Parse(dsn)
+		if err != nil {
+			t.Fatal(err)
+		}
+		q := u.Query()
+		q.Set("search_path", schema)
+		u.RawQuery = q.Encode()
+		dsn = u.String()
+	} else {
+		dsn += " search_path=" + schema
+	}
+
+	// Start at migration V1 and add a project as an existing user would.
+	legacy, err := pgx.Connect(ctx, dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sql, err := os.ReadFile("../store/sql/001_init.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = legacy.Exec(ctx, string(sql)+`
+		CREATE TABLE schema_migrations(version integer PRIMARY KEY);
+		INSERT INTO schema_migrations VALUES(1);
+		INSERT INTO projects(id,code,name,owner,team,status,deadline,color,progress)
+		VALUES('legacy-test2','LEGACY-TEST2','test2','林晓','前端研发','待启动','2028-01-01','#416bfa',0);`); err != nil {
+		t.Fatal(err)
+	}
+	_ = legacy.Close(ctx)
 	db, err := store.Open(ctx, dsn)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	if err := db.Migrate(ctx); err != nil {
+	if err = db.Migrate(ctx); err != nil {
 		t.Fatal(err)
 	}
+	if err = db.Migrate(ctx); err != nil {
+		t.Fatal(err)
+	}
+
 	gin.SetMode(gin.TestMode)
-	server := httptest.NewServer(New(db, bytes.Repeat([]byte{88}, 32)))
+	server := httptest.NewServer(New(db, bytes.Repeat([]byte{20}, 32)))
 	defer server.Close()
-	fresh := func() *http.Client {
+	client := func() *http.Client {
 		jar, err := cookiejar.New(nil)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return &http.Client{Jar: jar, Timeout: 5 * time.Second}
+		return &http.Client{Jar: jar, Timeout: 6 * time.Second}
 	}
-	call := func(client *http.Client, method, path string, input, out any, status int) {
+	do := func(c *http.Client, method, path string, input, out any, status int) {
 		t.Helper()
-		var body []byte
+		var raw []byte
 		if input != nil {
-			body, err = json.Marshal(input)
-			if err != nil {
-				t.Fatal(err)
+			var e error
+			raw, e = json.Marshal(input)
+			if e != nil {
+				t.Fatal(e)
 			}
 		}
-		req, err := http.NewRequest(method, server.URL+"/api/"+path, bytes.NewReader(body))
+		req, err := http.NewRequest(method, server.URL+"/api/"+path, bytes.NewReader(raw))
 		if err != nil {
 			t.Fatal(err)
 		}
 		if input != nil {
 			req.Header.Set("Content-Type", "application/json")
 		}
-		resp, err := client.Do(req)
+		resp, err := c.Do(req)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -93,68 +145,216 @@ func TestPostgresAPI(t *testing.T) {
 		if resp.StatusCode != status {
 			var got any
 			_ = json.NewDecoder(resp.Body).Decode(&got)
-			t.Fatalf("%s %s: want %d, got %d (%v)", method, path, status, resp.StatusCode, got)
+			t.Fatalf("%s %s: got %d want %d (%v)", method, path, resp.StatusCode, status, got)
 		}
-		if out != nil && json.NewDecoder(resp.Body).Decode(out) != nil {
-			t.Fatalf("%s %s: response JSON did not match target", method, path)
+		if out != nil {
+			if err = json.NewDecoder(resp.Body).Decode(out); err != nil {
+				t.Fatal(err)
+			}
 		}
 	}
-	admin, viewer := fresh(), fresh()
-	filters := "projects?q=" + url.QueryEscape("接口调试_%")
-	call(admin, "GET", "health", nil, nil, 200)
-	call(admin, "GET", "projects", nil, nil, 401)
-	call(viewer, "POST", "login", map[string]string{"role": "viewer"}, nil, 200)
-	call(viewer, "GET", "projects", nil, nil, 200)
-	call(viewer, "POST", "projects", struct{}{}, nil, 403)
-	call(admin, "POST", "login", map[string]string{"role": "admin"}, nil, 200)
-	var members []store.Member
-	call(admin, "GET", "team", nil, &members, 200)
-	if len(members) < 1 {
-		t.Fatal("missing seed members")
+	login := func(c *http.Client, user, password string, status int) {
+		do(c, "POST", "login", map[string]string{"username": user, "password": password}, nil, status)
 	}
-	input := store.ProjectInput{Name: "接口调试_%", Owner: members[0].Name, Team: members[0].Team, Status: "进行中", Progress: 25, Deadline: "2028-05-06"}
-	var p store.Project
-	call(admin, "POST", "projects", input, &p, 201)
-	if p.ID == "" || p.Code == "" || p.Deadline != input.Deadline {
-		t.Fatalf("invalid inserted response: %#v", p)
+	admin, viewer, limited := client(), client(), client()
+	do(admin, "GET", "projects", nil, nil, 401)
+	do(admin, "POST", "login", map[string]string{"role": "admin"}, nil, 400)
+	login(admin, "admin", "wrong password", 401)
+	login(admin, "admin", store.DemoAdminPassword, 200)
+	login(viewer, "viewer", store.DemoViewerPassword, 200)
+	do(viewer, "POST", "projects", struct{}{}, nil, 403)
+	do(viewer, "POST", "roles", struct{}{}, nil, 403)
+	var migrated store.Project
+	do(admin, "GET", "projects/legacy-test2", nil, &migrated, 200)
+	if migrated.Name != "test2" || migrated.Code != "LEGACY-TEST2" || migrated.Owner != "林晓" || migrated.Team != "前端研发" || migrated.OwnerID == 0 || migrated.DepartmentID == 0 {
+		t.Fatalf("legacy project not preserved: %#v", migrated)
 	}
-	var list []store.Project
-	call(viewer, "GET", filters, nil, &list, 200)
-	if len(list) != 1 || list[0].ID != p.ID {
-		t.Fatalf("search did not find exact record: %#v", list)
+	front := migrated.DepartmentID
+	var choices store.ProjectOptions
+	do(admin, "GET", "projects/options", nil, &choices, 200)
+	var design, data int64
+	for _, d := range choices.Departments {
+		if d.Name == "产品设计" {
+			design = d.ID
+		}
+		if d.Name == "数据平台" {
+			data = d.ID
+		}
 	}
-	call(admin, "GET", filters+"&status="+url.QueryEscape("待启动"), nil, &list, 200)
-	if len(list) != 0 || list == nil {
-		t.Fatalf("expected empty array: %#v", list)
+	if design == 0 || data == 0 {
+		t.Fatal("missing demo departments")
 	}
-	input.Progress, input.Status = 100, "已完成"
-	call(admin, "PUT", "projects/"+p.ID, input, &p, 200)
-	call(viewer, "GET", "projects/"+p.ID, nil, &p, 200)
-	if p.Status != "已完成" || p.Progress != 100 {
-		t.Fatal("update not persisted")
+	id := func(value int64) string { return fmt.Sprint(value) }
+	var child, leaf, temporary store.Department
+	do(admin, "POST", "departments", map[string]any{"name": "前端一组", "parentId": front, "position": 1}, &child, 201)
+	do(admin, "POST", "departments", map[string]any{"name": "前端子组", "parentId": child.ID, "position": 2}, &leaf, 201)
+	do(admin, "PUT", "departments/"+id(front), map[string]any{"name": "改名", "parentId": leaf.ID, "position": 2}, nil, 409)
+	do(admin, "DELETE", "departments/"+id(child.ID), nil, nil, 409)
+	do(admin, "POST", "departments", map[string]any{"name": "临时部门", "position": 2}, &temporary, 201)
+	do(admin, "PUT", "departments/"+id(temporary.ID), map[string]any{"name": "临时部门", "position": 10}, &temporary, 200)
+	if temporary.Position != 10 {
+		t.Fatal("department ordering not saved")
 	}
-	var trend []store.TrendPoint
-	call(admin, "GET", "trend?days=30", nil, &trend, 200)
-	if len(trend) != 7 || trend[6].Completed == 0 {
-		t.Fatalf("unexpected trend bins: %#v", trend)
-	}
-	call(admin, "GET", "trend?days=8", nil, nil, 400)
-	var events []store.Activity
-	call(admin, "GET", "activity", nil, &events, 200)
-	if len(events) < 2 || !strings.Contains(events[0].Action, p.Name) {
-		t.Fatalf("missing project activity: %#v", events)
-	}
-	call(admin, "DELETE", "projects/"+p.ID, nil, nil, 204)
-	call(admin, "GET", "projects/"+p.ID, nil, nil, 404)
+	do(admin, "DELETE", "departments/"+id(temporary.ID), nil, nil, 204)
 
-	// Running the migration again is safe and leaves user changes alone.
-	if err := db.Migrate(ctx); err != nil {
+	grant := func(code, scope string, depts ...int64) store.Grant {
+		return store.Grant{Code: code, Scope: scope, DepartmentIDs: depts}
+	}
+	role := func(name string, grants ...store.Grant) store.Role {
+		t.Helper()
+		var r store.Role
+		do(admin, "POST", "roles", map[string]any{"name": name, "grants": grants}, &r, 201)
+		return r
+	}
+	treeRole := role("树范围", grant("menu.projects", "all"), grant("menu.team", "all"), grant("projects.read", "department_tree"), grant("projects.update", "own"), grant("projects.create", "own"), grant("projects.delete", "department"))
+	customRole := role("自定范围", grant("projects.read", "custom", data), grant("projects.export", "custom", design))
+	deptRole := role("本部门", grant("projects.read", "department"))
+	ownRole := role("本人", grant("projects.read", "own"))
+	allRole := role("全部", grant("projects.read", "all"))
+	do(admin, "POST", "roles", map[string]any{"name": "非法授权", "grants": []store.Grant{grant("roles.update", "all")}}, nil, 400)
+	var roles []store.Role
+	do(admin, "GET", "roles", nil, &roles, 200)
+	var adminRoleID int64
+	for _, r := range roles {
+		if r.Name == "系统管理员" {
+			adminRoleID = r.ID
+		}
+		if r.ID == customRole.ID && len(r.Grants) != 2 {
+			t.Fatal("role grants not saved")
+		}
+	}
+	if adminRoleID == 0 {
+		t.Fatal("missing protected admin")
+	}
+	do(admin, "DELETE", "roles/"+id(adminRoleID), nil, nil, 409)
+
+	const password = "integration-password"
+	in := store.UserInput{Username: "acl-user", Name: "权限演示用户", DepartmentID: front, Enabled: true, RoleIDs: []int64{treeRole.ID, customRole.ID}, Password: password}
+	var u store.User
+	do(admin, "POST", "users", in, &u, 201)
+	if !u.HasPassword || u.ID == 0 {
+		t.Fatal("user not created")
+	}
+	login(limited, in.Username, password, 200)
+	do(admin, "DELETE", "roles/"+id(treeRole.ID), nil, nil, 409)
+	do(admin, "DELETE", "departments/"+id(front), nil, nil, 409)
+	var p store.Principal
+	do(limited, "GET", "session", nil, &p, 200)
+	if !p.Can("menu.team") || p.Can("team.read") || p.SecurityAdmin {
+		t.Fatal("menus and API permissions must be independent")
+	}
+	do(limited, "GET", "team", nil, nil, 403)
+	do(limited, "PUT", "users/"+id(u.ID), in, nil, 403)
+
+	project := func(name string, owner, dept int64) store.ProjectInput {
+		return store.ProjectInput{Name: "acl-test " + name, OwnerID: owner, DepartmentID: dept, Status: "进行中", Progress: 25, Deadline: "2028-01-01"}
+	}
+	add := func(c *http.Client, i store.ProjectInput) store.Project {
+		t.Helper()
+		var p store.Project
+		do(c, "POST", "projects", i, &p, 201)
+		return p
+	}
+	owned := add(limited, project("owned", u.ID, front))
+	peer := add(admin, project("peer", migrated.OwnerID, front))
+	deep := add(admin, project("deep", migrated.OwnerID, leaf.ID))
+	outside := add(admin, project("outside", migrated.OwnerID, design))
+	custom := add(admin, project("custom", migrated.OwnerID, data))
+	do(limited, "POST", "projects", project("forged", migrated.OwnerID, front), nil, 403)
+	do(limited, "GET", "projects/"+outside.ID, nil, nil, 404)
+	do(limited, "GET", "projects/"+deep.ID, nil, nil, 200)
+	do(limited, "PUT", "projects/"+peer.ID, project("blocked-peer", migrated.OwnerID, front), nil, 403)
+	do(limited, "PUT", "projects/"+owned.ID, project("blocked-move", migrated.OwnerID, design), nil, 403)
+	do(limited, "PUT", "projects/"+owned.ID, project("edited", u.ID, front), nil, 200)
+	do(limited, "DELETE", "projects/"+deep.ID, nil, nil, 404)
+
+	assertIDs := func(path string, ids ...string) {
+		t.Helper()
+		var list []store.Project
+		do(limited, "GET", path, nil, &list, 200)
+		got := map[string]bool{}
+		for _, p := range list {
+			got[p.ID] = true
+		}
+		if list == nil || len(got) != len(ids) {
+			t.Fatalf("%s: expected %v, got %v", path, ids, got)
+		}
+		for _, id := range ids {
+			if !got[id] {
+				t.Fatalf("%s: missing %s", path, id)
+			}
+		}
+	}
+	assertIDs("projects?q=acl-test", owned.ID, peer.ID, deep.ID, custom.ID)
+	assertIDs("projects/export?q=acl-test", outside.ID)
+	assertIDs("projects?q=acl-test&departmentId="+id(leaf.ID), deep.ID)
+	var limitedTrend, allTrend []store.TrendPoint
+	do(limited, "GET", "trend?days=7", nil, &limitedTrend, 200)
+	do(admin, "GET", "trend?days=7", nil, &allTrend, 200)
+	if len(limitedTrend) != 7 || len(allTrend) != 7 || limitedTrend[6].Created >= allTrend[6].Created {
+		t.Fatal("aggregate not scoped")
+	}
+
+	in.Password = ""
+	for _, tc := range []struct {
+		role int64
+		ids  []string
+	}{
+		{deptRole.ID, []string{owned.ID, peer.ID}},
+		{ownRole.ID, []string{owned.ID}},
+		{allRole.ID, []string{owned.ID, peer.ID, deep.ID, outside.ID, custom.ID}},
+	} {
+		in.RoleIDs = []int64{tc.role}
+		do(admin, "PUT", "users/"+id(u.ID), in, nil, 200)
+		assertIDs("projects?q=acl-test", tc.ids...)
+	}
+	// Add a narrower update grant alongside an all-data READ grant. They must not form an all-data UPDATE grant.
+	in.RoleIDs = []int64{allRole.ID, treeRole.ID}
+	do(admin, "PUT", "users/"+id(u.ID), in, nil, 200)
+	do(limited, "PUT", "projects/"+outside.ID, project("blocked", u.ID, front), nil, 403)
+	do(limited, "DELETE", "projects/"+peer.ID, nil, nil, 204)
+
+	in.Enabled = false
+	do(admin, "PUT", "users/"+id(u.ID), in, nil, 200)
+	do(limited, "GET", "projects", nil, nil, 401)
+	login(limited, in.Username, password, 401)
+
+	var administrator store.Principal
+	do(admin, "GET", "session", nil, &administrator, 200)
+	do(admin, "PUT", "users/"+id(administrator.ID), store.UserInput{Username: "admin", Name: "演示管理员", DepartmentID: front, Enabled: false, RoleIDs: []int64{adminRoleID}}, nil, 409)
+	do(admin, "GET", "session", nil, nil, 200)
+
+	// A management request might already hold a principal snapshot when another administrator revokes it.
+	var temporaryAdmin store.User
+	second := store.UserInput{Username: "backup-admin", Name: "第二管理员", DepartmentID: front, Enabled: true, RoleIDs: []int64{adminRoleID}, Password: password}
+	do(admin, "POST", "users", second, &temporaryAdmin, 201)
+	stale, err := db.Principal(ctx, temporaryAdmin.ID)
+	if err != nil {
 		t.Fatal(err)
 	}
-	call(admin, "GET", filters, nil, &list, 200)
-	if len(list) != 0 {
-		t.Fatal("deleted project reappeared")
+	second.Enabled, second.Password = false, ""
+	do(admin, "PUT", "users/"+id(temporaryAdmin.ID), second, nil, 200)
+	if _, err = db.SaveDepartment(ctx, stale, store.Department{Name: "过期管理请求"}); !errors.Is(err, store.ErrDenied) {
+		t.Fatalf("stale administrator passed transaction guard: %v", err)
 	}
-	call(admin, "POST", "logout", nil, nil, 204)
-	call(admin, "GET", "projects", nil, nil, 401)
+	req, err := http.NewRequest("DELETE", server.URL+"/api/projects/"+custom.ID, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("X-Aurora-Actor", id(u.ID))
+	resp, err := admin.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+	if resp.StatusCode != 409 || resp.Header.Get("X-Aurora-Session-Changed") != "1" {
+		t.Fatal("stale browser actor was not rejected")
+	}
+	do(admin, "GET", "projects/"+custom.ID, nil, nil, 200)
+
+	deptRole.Note = "改说明"
+	do(admin, "PUT", "roles/"+id(deptRole.ID), map[string]any{"name": deptRole.Name, "note": deptRole.Note, "grants": deptRole.Grants}, nil, 200)
+	do(admin, "DELETE", "roles/"+id(deptRole.ID), nil, nil, 204)
+	do(admin, "POST", "logout", nil, nil, 204)
+	do(admin, "GET", "session", nil, nil, 401)
 }

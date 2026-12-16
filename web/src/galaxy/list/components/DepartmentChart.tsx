@@ -2,20 +2,31 @@ import { BarChartOutlined } from '@ant-design/icons';
 import { Button, Empty, Tag } from 'antd';
 import { Chart, type EChartsOption } from '@/components/Chart';
 import { Panel } from '@/components/Shared';
+import type { Department } from '@/galaxy/org/types';
 import styles from '../list.module.css';
 import type { Project } from '../types';
 
 type Props = {
-  departments: string[];
+  departments: Department[];
   matches: Project[];
-  selected: string | undefined;
-  onSelect: (team: string | undefined) => void;
+  selected: number | undefined;
+  onSelect: (team: number | undefined) => void;
 };
 
 export function DepartmentChart({ departments, matches, selected, onSelect }: Props) {
-  const counts = new Map(departments.map((team) => [team, 0]));
-  for (const { team } of matches) counts.set(team, (counts.get(team) ?? 0) + 1);
-  const entries = [...counts].sort((a, b) => b[1] - a[1]);
+  const counts = new Map<number, number>();
+  for (const p of matches) counts.set(p.departmentId, (counts.get(p.departmentId) ?? 0) + 1);
+  const entries = departments
+    .map((d) => ({
+      ...d,
+      label:
+        departments.filter((other) => other.name === d.name).length > 1
+          ? `${d.name} · ${d.id}`
+          : d.name,
+      count: counts.get(d.id) ?? 0,
+    }))
+    .sort((a, b) => b.count - a.count);
+  const selectedName = entries.find((d) => d.id === selected)?.label;
   const option: EChartsOption = {
     animationDuration: 180,
     grid: { left: 96, right: 36, top: 7, bottom: 14 },
@@ -23,7 +34,7 @@ export function DepartmentChart({ departments, matches, selected, onSelect }: Pr
     yAxis: {
       type: 'category',
       inverse: true,
-      data: entries.map(([team]) => team),
+      data: entries.map((entry) => entry.label),
       axisTick: { show: false },
       axisLine: { show: false },
       axisLabel: { color: '#51617a', width: 89, overflow: 'truncate' },
@@ -38,11 +49,11 @@ export function DepartmentChart({ departments, matches, selected, onSelect }: Pr
       showBackground: true,
       backgroundStyle: { color: '#eff3fb', borderRadius: 6 },
       label: { show: true, position: 'right', color: '#405171', fontWeight: 600 },
-      data: entries.map(([name, value]) => ({
-        name,
-        value,
+      data: entries.map(({ id, label, count }) => ({
+        name: label,
+        value: count,
         itemStyle: {
-          color: !selected || selected === name ? '#4568f2' : '#b8c7f3',
+          color: !selected || selected === id ? '#4568f2' : '#b8c7f3',
           borderRadius: 6,
         },
       })),
@@ -69,11 +80,11 @@ export function DepartmentChart({ departments, matches, selected, onSelect }: Pr
     >
       <p className={styles.chartHint}>
         按搜索和状态统计，不受分页影响。点击柱条筛选部门。
-        {selected && <span>当前：{selected}</span>}
+        {selected && <span>当前：{selectedName}</span>}
       </p>
       {matches.length ? (
         <Chart
-          ariaLabel={`各部门项目数量：${entries.map(([team, count]) => `${team} ${count} 项`).join('，')}`}
+          ariaLabel={`各部门项目数量：${entries.map(({ label, count }) => `${label} ${count} 项`).join('，')}`}
           height={Math.max(88, Math.min(220, 20 + entries.length * 30))}
           option={option}
           onClick={(event) => {
@@ -83,8 +94,8 @@ export function DepartmentChart({ departments, matches, selected, onSelect }: Pr
                 : event.componentType === 'yAxis'
                   ? event.value
                   : undefined;
-            if (typeof team === 'string' && counts.has(team))
-              onSelect(selected === team ? undefined : team);
+            const entry = entries.find((d) => d.label === team);
+            if (entry) onSelect(selected === entry.id ? undefined : entry.id);
           }}
         />
       ) : (

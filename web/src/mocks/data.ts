@@ -1,5 +1,7 @@
 import type { Project } from '@/galaxy/list/types';
-export const initialProjects: Project[] = [
+import { mockDepartments } from './org';
+
+const projectRows: Omit<Project, 'ownerId' | 'departmentId'>[] = [
   {
     id: '1',
     name: '企业运营平台升级',
@@ -89,7 +91,7 @@ export const initialProjects: Project[] = [
     color: '#567af3',
   },
 ];
-export const people = [
+const peopleRows = [
   {
     name: '林晓',
     role: '技术负责人',
@@ -145,3 +147,14 @@ export const activity = [
   { name: '王可', action: '更新了数据分析看板的里程碑', time: '1 小时前', color: '#8c73e6' },
   { name: '赵宁', action: '创建了新的合同审批任务', time: '2 小时前', color: '#e4a04d' },
 ];
+
+export const people = peopleRows.map((p, index) => ({
+  ...p,
+  id: index + 1,
+  departmentId: mockDepartments.find((d) => d.name === p.team)?.id ?? 1,
+}));
+export const initialProjects: Project[] = projectRows.map((p) => ({
+  ...p,
+  ownerId: people.find((m) => m.name === p.owner)?.id ?? 1,
+  departmentId: mockDepartments.find((d) => d.name === p.team)?.id ?? 1,
+}));

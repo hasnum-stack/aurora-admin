@@ -27,19 +27,17 @@ import { Suspense, useEffect, useState } from 'react';
 import { Link, Outlet, useLocation, useMatches, useNavigate } from 'react-router';
 import { Brand, Loading } from '@/components/Shared';
 import { logout } from '@/galaxy/login/service';
-import { type Navigation, navigation } from '@/router/navigation';
+import { type Navigation, navigation, visibleNavigation } from '@/router/navigation';
 import { isMock } from '@/services/client';
-import { useWorkspace } from '@/stores/workspace';
+import { can, useWorkspace } from '@/stores/workspace';
 import styles from './layout.module.css';
 import { useMediaQuery } from './useMediaQuery';
 
-function menuItems(nodes: Navigation[], admin: boolean, parent = ''): MenuProps['items'] {
-  return nodes
-    .filter((n) => !n.adminOnly || admin)
-    .map(({ path, label, icon, children }) => {
-      const key = `${parent}/${path}`;
-      return { key, label, icon, children: children ? menuItems(children, admin, key) : undefined };
-    });
+function menuItems(nodes: Navigation[], parent = ''): MenuProps['items'] {
+  return nodes.map(({ path, label, icon, children }) => {
+    const key = `${parent}/${path}`;
+    return { key, label, icon, children: children ? menuItems(children, key) : undefined };
+  });
 }
 
 export default function WorkspaceLayout() {
@@ -55,7 +53,7 @@ export default function WorkspaceLayout() {
   const [open, setOpen] = useState(false);
   const compact = !mobile && collapsed;
   const [openKeys, setOpenKeys] = useState<string[]>(parents);
-  const admin = user?.role === 'admin';
+  const admin = user?.securityAdmin;
   useEffect(() => {
     setOpen(false);
     const parts = pathname.split('/').filter(Boolean);
@@ -80,12 +78,7 @@ export default function WorkspaceLayout() {
   }
   const sidebar = (
     <div className={styles.sidebar} data-compact={compact}>
-      <Link
-        className={styles.logo}
-        to="/dashboard"
-        aria-label="返回运营概览"
-        onClick={() => setOpen(false)}
-      >
+      <Link className={styles.logo} to="/" aria-label="返回运营概览" onClick={() => setOpen(false)}>
         <Brand compact={compact} />
       </Link>
       {!compact && (
@@ -105,7 +98,7 @@ export default function WorkspaceLayout() {
           mode="inline"
           inlineIndent={19}
           inlineCollapsed={compact}
-          items={menuItems(navigation, admin)}
+          items={menuItems(visibleNavigation(navigation, user))}
           style={{ borderInlineEnd: 0 }}
           selectedKeys={[last?.pathname ?? pathname]}
           openKeys={compact ? undefined : openKeys}
@@ -170,13 +163,13 @@ export default function WorkspaceLayout() {
               mobile
                 ? [{ title: String(last?.handle ?? '工作空间') }]
                 : [
-                    { title: <Link to="/dashboard">工作空间</Link> },
+                    { title: <Link to="/">工作空间</Link> },
                     ...crumbs.map((m) => ({ title: String(m.handle) })),
                   ]
             }
           />
           <div className={styles.actions}>
-            {!mobile && (
+            {!mobile && can(user, 'menu.projects') && (
               <Button
                 type="text"
                 icon={<SearchOutlined />}
@@ -185,23 +178,27 @@ export default function WorkspaceLayout() {
                 搜索项目
               </Button>
             )}
-            <Badge dot={preferences.notifications} offset={[-7, 6]}>
-              <Button
-                shape="circle"
-                aria-label="查看通知"
-                type="text"
-                icon={<BellOutlined />}
-                onClick={() => go('/activity')}
-              />
-            </Badge>
+            {can(user, 'menu.activity') && (
+              <Badge dot={preferences.notifications} offset={[-7, 6]}>
+                <Button
+                  shape="circle"
+                  aria-label="查看通知"
+                  type="text"
+                  icon={<BellOutlined />}
+                  onClick={() => go('/activity')}
+                />
+              </Badge>
+            )}
             <Dropdown
               trigger={['click']}
               menu={{
                 items: [
-                  ...(admin
+                  ...(can(user, 'menu.settings')
                     ? [{ key: 'settings', label: '系统设置', icon: <SettingOutlined /> }]
                     : []),
-                  { key: 'team', label: '团队成员', icon: <TeamOutlined /> },
+                  ...(can(user, 'menu.team')
+                    ? [{ key: 'team', label: '团队成员', icon: <TeamOutlined /> }]
+                    : []),
                   { type: 'divider' },
                   { key: 'logout', label: '退出登录', icon: <LogoutOutlined /> },
                 ],
@@ -215,7 +212,7 @@ export default function WorkspaceLayout() {
                 {!mobile && (
                   <span>
                     <b>{user?.name}</b>
-                    <small>{admin ? '管理员' : '只读访客'}</small>
+                    <small>{admin ? '管理员' : '成员'}</small>
                   </span>
                 )}
                 <DownOutlined style={{ fontSize: 10, color: '#8390a5' }} />

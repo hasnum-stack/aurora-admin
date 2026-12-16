@@ -1,5 +1,5 @@
 import { Button, Result } from 'antd';
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import {
   createHashRouter,
   Link,
@@ -9,46 +9,118 @@ import {
   useLocation,
 } from 'react-router';
 import { Loading } from '@/components/Shared';
+import { getSession } from '@/galaxy/login/service';
 import WorkspaceLayout from '@/layouts';
-import { useWorkspace } from '@/stores/workspace';
-import { type Navigation, navigation } from './navigation';
+import { isMock } from '@/services/client';
+import { observeSession } from '@/services/session-events';
+import { can, useWorkspace } from '@/stores/workspace';
+import { HttpError } from '@/utils/request';
+import { firstPage, type Navigation, navigation, visibleNavigation } from './navigation';
 
 const Login = lazy(() => import('@/galaxy/login'));
 
 function RequireSession() {
   const user = useWorkspace((s) => s.user);
   const { pathname, search } = useLocation();
+  const [phase, setPhase] = useState<'loading' | 'ready' | 'error'>(isMock ? 'ready' : 'loading');
+  const retry = useRef<(() => void) | null>(null);
+  // Cookie is shared between tabs; sessionStorage is not. Never render a real workspace on stale identity.
+  useEffect(() => {
+    if (isMock) return;
+    let alive = true;
+    let verified = false;
+    let lostIdentity = false;
+    let latest = 0;
+    const check = async (blocking: boolean) => {
+      if (lostIdentity) return;
+      const id = ++latest;
+      if (blocking) setPhase('loading');
+      try {
+        const session = await getSession();
+        if (!alive || id !== latest) return;
+        const previous = useWorkspace.getState().user;
+        lostIdentity = !!previous && previous.id !== session.id;
+        useWorkspace.getState().setUser(lostIdentity ? null : session);
+        verified = true;
+        setPhase('ready');
+      } catch (err) {
+        if (!alive || id !== latest) return;
+        if (err instanceof HttpError && err.status === 401) {
+          lostIdentity = true;
+          useWorkspace.getState().setUser(null);
+          setPhase('ready');
+          return;
+        }
+        if (blocking || !verified) setPhase('error');
+      }
+    };
+    retry.current = () => {
+      void check(true);
+    };
+    retry.current();
+    const stop = observeSession((blocking) => {
+      void check(blocking);
+    });
+    return () => {
+      alive = false;
+      retry.current = null;
+      stop();
+    };
+  }, []);
+  if (phase === 'loading') return <Loading />;
+  if (phase === 'error')
+    return (
+      <Result
+        status="error"
+        title="无法确认登录状态"
+        extra={
+          <Button type="primary" onClick={() => retry.current?.()}>
+            重试
+          </Button>
+        }
+      />
+    );
   return user ? (
-    <WorkspaceLayout />
+    <WorkspaceLayout key={user.id} />
   ) : (
     <Navigate to="/login" state={{ from: pathname + search }} replace />
   );
 }
 
-function AdminOnly() {
-  const admin = useWorkspace((s) => s.user?.role === 'admin');
-  return admin ? (
-    <Outlet />
-  ) : (
+function AccessDenied() {
+  return (
     <Result
       status="403"
       title="没有访问权限"
-      subTitle="请切换到管理员身份。"
-      extra={<Link to="/dashboard">返回概览</Link>}
+      subTitle="当前角色没有此菜单权限。"
+      extra={<Link to="/">返回工作空间</Link>}
     />
   );
 }
 
-function makeRoutes(items: Navigation[]): RouteObject[] {
-  return items.map(({ path, label, page, children, adminOnly }) => {
+function MenuAccess({ permission }: { permission: string }) {
+  const allowed = useWorkspace((s) => can(s.user, permission));
+  return allowed ? <Outlet /> : <AccessDenied />;
+}
+
+function Landing({ items = navigation, parent = '' }: { items?: Navigation[]; parent?: string }) {
+  const user = useWorkspace((s) => s.user);
+  const path = firstPage(visibleNavigation(items, user), parent);
+  return path ? <Navigate to={path} replace /> : <AccessDenied />;
+}
+
+function makeRoutes(items: Navigation[], parent = ''): RouteObject[] {
+  return items.map(({ path, label, page, children, permission }) => {
+    const current = `${parent}/${path}`;
     const route: RouteObject = { path, handle: label };
     if (children?.length) {
       route.children = [
-        { index: true, element: <Navigate to={children[0].path} replace /> },
-        ...makeRoutes(children),
+        { index: true, element: <Landing items={children} parent={current} /> },
+        ...makeRoutes(children, current),
       ];
-    } else if (adminOnly) {
-      route.element = <AdminOnly />;
+      if (permission) route.element = <MenuAccess permission={permission} />;
+    } else if (permission) {
+      route.element = <MenuAccess permission={permission} />;
       route.children = [{ index: true, element: page }];
     } else route.element = page;
     return route;
@@ -85,17 +157,13 @@ export const router = createHashRouter([
         path: '/',
         element: <RequireSession />,
         children: [
-          { index: true, element: <Navigate to="dashboard" replace /> },
+          { index: true, element: <Landing /> },
           ...makeRoutes(navigation),
           {
             path: '*',
             handle: '未找到页面',
             element: (
-              <Result
-                status="404"
-                title="页面不存在"
-                extra={<Link to="/dashboard">返回概览</Link>}
-              />
+              <Result status="404" title="页面不存在" extra={<Link to="/">返回工作空间</Link>} />
             ),
           },
         ],

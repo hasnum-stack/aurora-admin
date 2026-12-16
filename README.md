@@ -9,12 +9,13 @@ React 19 / Ant Design 6 / Rsbuild 2 前端 + Go 1.27 / Gin / pgx / PostgreSQL 17
 
 ```text
 web/                      React + Rsbuild 前端、配置与测试
-  src/galaxy/             业务页面和各自的 service.ts
+  src/galaxy/             业务页面和各自的 service.ts（含 org/ 组织权限）
   src/components/Chart/   原生 ECharts 通用组件与 Hook
 server/
   cmd/aurora/             入口、连接配置和服务关闭
-  internal/api/           Gin 路由、校验与演示会话
-  internal/store/         pgx 数据访问、版本化 SQL 与初始数据
+  internal/api/           Gin 路由、密码登录、权限守卫与会话
+  internal/store/         pgx 数据访问、版本化 SQL、数据范围与初始数据
+  README.md               后端入门：表关系与一次请求的完整链路
 .devcontainer/            Go、Nginx 和本地 PostgreSQL 开发环境
 .github/workflows/         公开 Pages 构建与独立 Go 检查
 mise.toml
@@ -35,13 +36,21 @@ pnpm dev
 
 **跑完整项目**：用 VS Code **Reopen in Container**，或从自己的 GitHub 仓库创建 Codespace。Dev Container 会安装依赖、构建前后端、启动 API 并初始化独立数据库。打开 **Ports → 8080** 的 **Private** 地址（建议在新浏览器标签页打开）。本机 Docker Compose 下同一地址为 `http://localhost:8080`。手工启动、重建与备份见 [开发容器说明](.devcontainer/README.md)。
 
+## 组织和权限
+
+私有连库预览使用账号密码登录。首次初始化可用 `admin / Aurora-Admin-2026!`；只读体验用 `viewer / Aurora-Viewer-2026!`。这是公开文档里的**示例密码**，请保持端口私有，正式使用前更换。公开 Pages 保持免密码演示，组织页只展示样例。
+
+「组织权限」下可以新增、调整部门树，创建角色并按动作配置数据范围，新增用户并分配多个角色。迁移从已有库补齐稳定 ID，不会清除原来的项目记录。数据范围支持全部、本部门及下属、仅本部门、仅本人、指定部门。多角色只合并同一动作的授权；编辑项目同时检查旧记录和新归属。
+
+[从登录读到 SQL：后端学习笔记](server/README.md)
+
 ## 数据和权限
 
-- `GET /api/health`：就绪检查；`POST /api/login` 和 `POST /api/logout`：切换演示身份。
-- `GET /api/projects` 支持 `q`、`status`、`team`；`GET/PUT/DELETE /api/projects/:id` 查改删；`POST /api/projects` 新建。页面在完整匹配集上计算部门图表，本地分页。
+- `GET /api/health`：就绪检查；`POST /api/login` 和 `POST /api/logout`：账号密码登录或退出。
+- `GET /api/projects` 支持 `q`、`status`、`departmentId`（保留 `team` 文字筛选）；`GET/PUT/DELETE /api/projects/:id` 查改删；`POST /api/projects` 新建。页面在完整匹配集上计算部门图表，本地分页。
 - `GET /api/team`、`GET /api/trend?days=7`（也支持 30 天）和 `GET /api/activity` 读取库中成员、按时间段聚合的项目与最近变更。趋势以 UTC 为准，基于当前项目记录，不是审计报表。
 - PostgreSQL 只走共享 Unix socket，不监听网络，也不转发 5432。真实 API 只监听共享网络命名空间的回环地址；从 8080 私有预览访问。现有 Pages 不会部署 Go。
-- 管理员/只读访客是**演示角色**，任何能访问该开发环境的人都能切换角色。API 有会话检查，不是生产认证；Go 默认拒绝启动，开发脚本显式启用演示模式。不要公开 8080、上传真实数据、把备份或本地配置提交到 Git。API 重启后请重新登录。
+- 私有后端校验 bcrypt 密码并检查服务端权限，但仍是演示系统。Go 默认拒绝启动，开发脚本显式启用演示模式。不要公开 8080、上传真实数据、把备份或本地配置提交到 Git。API 重启后请重新登录。
 
 ## 校验
 

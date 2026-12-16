@@ -2,7 +2,14 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 export type Role = 'admin' | 'viewer';
-export type User = { role: Role; name: string };
+export type User = {
+  id: number;
+  name: string;
+  username: string;
+  permissions: string[];
+  securityAdmin: boolean;
+};
+export const can = (user: User | null, code: string) => user?.permissions?.includes(code) ?? false;
 type Preferences = { workspace: string; notifications: boolean };
 type Workspace = {
   user: User | null;
@@ -20,7 +27,7 @@ export const useWorkspace = create<Workspace>()(
       setPreferences: (preferences) => set({ preferences }),
     }),
     {
-      name: 'aurora-session-v2',
+      name: 'aurora-session-v3',
       storage: createJSONStorage(() => sessionStorage),
     },
   ),

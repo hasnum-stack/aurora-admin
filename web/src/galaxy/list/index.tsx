@@ -1,37 +1,53 @@
 import { CloudDownloadOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
-import { Button, Input, type InputRef, Select, Space } from 'antd';
+import { App, Button, Input, type InputRef, Select, Space } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
 import { LoadError, PageHeader, Panel } from '@/components/Shared';
 import { useWorkspaceData } from '@/hooks/useWorkspaceData';
+import { can, useWorkspace } from '@/stores/workspace';
 import { DepartmentChart } from './components/DepartmentChart';
 import { ProjectEditor } from './components/ProjectEditor';
 import ProjectTable from './components/ProjectTable';
 import { exportProjects } from './export';
 import styles from './list.module.css';
+import { getExportProjects } from './service';
 import { type ProjectQuery, statuses } from './types';
 
 export default function ProjectList() {
   const [filters, setFilters] = useState<ProjectQuery>({});
   const [page, setPage] = useState(1);
   // Fetch the text/status match set once. Department is a local facet, not a page slice.
-  const { q, status, team } = filters;
+  const { q, status, departmentId } = filters;
+  const user = useWorkspace((s) => s.user);
+  const { message } = App.useApp();
+  const [exporting, setExporting] = useState(false);
   const {
     projects: matches,
     members,
+    departments: allDepartments,
     error,
     loading,
     refresh,
     retry,
   } = useWorkspaceData({ q, status });
-  const departments = [
-    ...new Set([
-      ...members.map((member) => member.team),
-      ...matches.map((project) => project.team),
-      ...(team ? [team] : []),
-    ]),
-  ];
-  const projects = team ? matches.filter((project) => project.team === team) : matches;
+  const usedIds = new Set([
+    ...members.map((m) => m.departmentId),
+    ...matches.map((p) => p.departmentId),
+    departmentId,
+  ]);
+  const departments = allDepartments.filter((d) => usedIds.has(d.id));
+  const projects = departmentId ? matches.filter((p) => p.departmentId === departmentId) : matches;
+
+  async function download() {
+    setExporting(true);
+    try {
+      exportProjects(await getExportProjects(filters));
+    } catch (error) {
+      message.error((error as Error).message);
+    } finally {
+      setExporting(false);
+    }
+  }
   const search = useRef<InputRef>(null);
   const location = useLocation();
   useEffect(() => {
@@ -50,6 +66,7 @@ export default function ProjectList() {
       <PageHeader title="项目管理" subtitle="管理项目、跟踪进度与交付日期。">
         <ProjectEditor
           members={members}
+          departments={allDepartments}
           onSaved={() => {
             // Resetting any active filter already refreshes the query.
             reset();
@@ -62,21 +79,24 @@ export default function ProjectList() {
           <DepartmentChart
             departments={departments}
             matches={matches}
-            selected={team}
-            onSelect={(team) => update({ team })}
+            selected={departmentId}
+            onSelect={(departmentId) => update({ departmentId })}
           />
         </div>
       )}
       <Panel
         title="项目列表"
         extra={
-          <Button
-            icon={<CloudDownloadOutlined />}
-            disabled={loading || !!error || !projects.length}
-            onClick={() => exportProjects(projects)}
-          >
-            导出 CSV
-          </Button>
+          can(user, 'projects.export') && (
+            <Button
+              icon={<CloudDownloadOutlined />}
+              disabled={loading || !!error}
+              loading={exporting}
+              onClick={download}
+            >
+              导出 CSV
+            </Button>
+          )
         }
       >
         <div className={styles.filters}>
@@ -100,12 +120,9 @@ export default function ProjectList() {
             aria-label="所属部门"
             placeholder="全部部门"
             allowClear
-            value={filters.team}
-            options={departments.map((value) => ({
-              value,
-              label: value,
-            }))}
-            onChange={(team) => update({ team })}
+            value={departmentId}
+            options={departments.map((d) => ({ value: d.id, label: d.name }))}
+            onChange={(departmentId) => update({ departmentId })}
           />
           <Space>
             <Button icon={<ReloadOutlined />} onClick={reset}>
@@ -119,6 +136,7 @@ export default function ProjectList() {
           <ProjectTable
             projects={projects}
             members={members}
+            departments={allDepartments}
             loading={loading}
             refresh={refresh}
             page={page}

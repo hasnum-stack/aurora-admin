@@ -2,22 +2,29 @@ import { ArrowRightOutlined } from '@ant-design/icons';
 import { Button, Empty, Progress, Space } from 'antd';
 import { useNavigate } from 'react-router';
 import { LoadError, Loading, PageHeader, Panel } from '@/components/Shared';
+import { departmentPath } from '@/galaxy/org/shared';
 import { useWorkspaceData } from '@/hooks/useWorkspaceData';
 
 export default function Report({ mode }: { mode: 'delivery' | 'capacity' }) {
   const navigate = useNavigate();
-  const { projects, error, loading, retry } = useWorkspaceData();
+  const { projects, departments, error, loading, retry } = useWorkspaceData();
   if (error) return <LoadError error={error} retry={retry} />;
   if (loading) return <Loading />;
   const delivery = mode === 'delivery';
   const title = delivery ? '交付进度' : '团队分布';
-  const teams = [...new Set(projects.map((p) => p.team))]
-    .map((team) => {
-      const own = projects.filter((p) => p.team === team);
+  const teams = [...new Set(projects.map((p) => p.departmentId))]
+    .map((id) => {
+      const own = projects.filter((p) => p.departmentId === id);
       const percent = delivery
         ? own.reduce((v, p) => v + p.progress, 0) / own.length
         : (own.length * 100) / projects.length;
-      return { team, count: own.length, percent: Math.round(percent) };
+      const department = departments.find((d) => d.id === id);
+      return {
+        id,
+        team: department ? departmentPath(departments, department) : own[0].team,
+        count: own.length,
+        percent: Math.round(percent),
+      };
     })
     .sort((a, b) => b.percent - a.percent);
   return (
@@ -38,7 +45,7 @@ export default function Report({ mode }: { mode: 'delivery' | 'capacity' }) {
         {teams.length ? (
           <Space orientation="vertical" size={22} style={{ width: '100%' }}>
             {teams.map((t) => (
-              <div key={t.team}>
+              <div key={t.id}>
                 <Space>
                   <strong>{t.team}</strong>
                   <span style={{ color: 'var(--muted)' }}>{t.count} 个项目</span>

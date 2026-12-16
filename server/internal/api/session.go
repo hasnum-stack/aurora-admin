@@ -4,19 +4,28 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/base64"
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/hasnum-stack/aurora-admin/server/internal/store"
+	"github.com/jackc/pgx/v5"
+	"golang.org/x/crypto/bcrypt"
 )
 
 const cookieName = "aurora_demo_session"
 const sessionDuration = 12 * time.Hour
+const principalKey = "principal"
 
-// Anyone with access to the private demo can select the admin role. This is not authentication.
-type sessions struct{ key []byte }
+type sessions struct {
+	db  *store.DB
+	key []byte
+}
+
+var dummyHash, _ = bcrypt.GenerateFromPassword([]byte("invalid placeholder"), bcrypt.DefaultCost)
 
 func (s sessions) sign(payload string) string {
 	mac := hmac.New(sha256.New, s.key)
@@ -24,66 +33,129 @@ func (s sessions) sign(payload string) string {
 	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
 }
 
-func (s sessions) token(role string, now time.Time) string {
-	payload := role + "." + strconv.FormatInt(now.Add(sessionDuration).Unix(), 10)
+func (s sessions) token(id, version int64, now time.Time) string {
+	payload := strconv.FormatInt(id, 10) + "." + strconv.FormatInt(version, 10) + "." + strconv.FormatInt(now.Add(sessionDuration).Unix(), 10)
 	return payload + "." + s.sign(payload)
 }
 
-func (s sessions) role(value string, now time.Time) string {
+func (s sessions) verify(value string, now time.Time) (id, version int64) {
 	parts := strings.Split(value, ".")
-	if len(parts) != 3 || (parts[0] != "admin" && parts[0] != "viewer") {
-		return ""
+	if len(parts) != 4 || !hmac.Equal([]byte(parts[3]), []byte(s.sign(strings.Join(parts[:3], ".")))) {
+		return 0, 0
 	}
-	exp, err := strconv.ParseInt(parts[1], 10, 64)
-	if err != nil || exp <= now.Unix() || !hmac.Equal([]byte(parts[2]), []byte(s.sign(parts[0]+"."+parts[1]))) {
-		return ""
+	exp, err := strconv.ParseInt(parts[2], 10, 64)
+	if err != nil || exp <= now.Unix() {
+		return 0, 0
 	}
-	return parts[0]
+	id, e1 := strconv.ParseInt(parts[0], 10, 64)
+	version, e2 := strconv.ParseInt(parts[1], 10, 64)
+	if e1 != nil || e2 != nil || id <= 0 || version <= 0 {
+		return 0, 0
+	}
+	return id, version
 }
 
-func cookie(c *gin.Context, token string, maxAge int) {
+func setCookie(c *gin.Context, token string, maxAge int) {
 	http.SetCookie(c.Writer, &http.Cookie{
-		Name: cookieName, Value: token, Path: "/api",
-		HttpOnly: true, SameSite: http.SameSiteStrictMode, MaxAge: maxAge,
+		Name: cookieName, Value: token, Path: "/api", HttpOnly: true, SameSite: http.SameSiteStrictMode, MaxAge: maxAge,
 		Secure: c.Request.TLS != nil || c.GetHeader("X-Forwarded-Proto") == "https",
 	})
 }
 
 func (s sessions) login(c *gin.Context) {
-	var request struct {
-		Role string `json:"role"`
+	var credentials struct {
+		Username string `json:"username"`
+		Password string `json:"password"`
 	}
-	if !decode(c, &request) {
+	if !decode(c, &credentials) {
 		return
 	}
-	name := "访客"
-	switch request.Role {
-	case "admin":
-		name = "演示管理员"
-	case "viewer":
-	default:
-		fail(c, http.StatusBadRequest, "请选择演示身份")
+	name := store.CanonicalUsername(credentials.Username)
+	if !usernamePattern.MatchString(name) || len(credentials.Password) == 0 || len(credentials.Password) > 72 {
+		fail(c, http.StatusUnauthorized, "账号或密码错误，或账号已停用")
 		return
 	}
-	cookie(c, s.token(request.Role, time.Now()), int(sessionDuration.Seconds()))
-	c.JSON(http.StatusOK, gin.H{"role": request.Role, "name": name})
+	id, version, hash, err := s.db.Credentials(c.Request.Context(), name)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		failure(c, err)
+		return
+	}
+	check := dummyHash
+	if err == nil {
+		check = []byte(hash)
+	}
+	if bcrypt.CompareHashAndPassword(check, []byte(credentials.Password)) != nil || err != nil {
+		fail(c, http.StatusUnauthorized, "账号或密码错误，或账号已停用")
+		return
+	}
+	user, err := s.db.Principal(c.Request.Context(), id)
+	if errors.Is(err, pgx.ErrNoRows) || err == nil && user.Version != version {
+		fail(c, http.StatusUnauthorized, "账号或密码错误，或账号已停用")
+		return
+	}
+	if err != nil {
+		failure(c, err)
+		return
+	}
+	setCookie(c, s.token(user.ID, user.Version, time.Now()), int(sessionDuration.Seconds()))
+	c.JSON(http.StatusOK, user)
+}
+
+func rejectMismatchedActor(c *gin.Context, id int64) bool {
+	expected := c.GetHeader("X-Aurora-Actor")
+	if expected == "" || expected == strconv.FormatInt(id, 10) {
+		return false
+	}
+	c.Header("X-Aurora-Session-Changed", "1")
+	c.AbortWithStatusJSON(http.StatusConflict, gin.H{"message": "此浏览器的登录账号已改变，请重新登录"})
+	return true
 }
 
 func (s sessions) logout(c *gin.Context) {
-	cookie(c, "", -1)
+	token, _ := c.Cookie(cookieName)
+	if id, _ := s.verify(token, time.Now()); id != 0 && rejectMismatchedActor(c, id) {
+		return
+	}
+	setCookie(c, "", -1)
 	c.Status(http.StatusNoContent)
 }
 
-func (s sessions) require(admin bool) gin.HandlerFunc {
+func (s sessions) authenticated(c *gin.Context) {
+	t, _ := c.Cookie(cookieName)
+	id, version := s.verify(t, time.Now())
+	reject := func() {
+		c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"message": "请重新登录开发环境"})
+	}
+	if id == 0 {
+		reject()
+		return
+	}
+	user, err := s.db.Principal(c.Request.Context(), id)
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && user.Version != version) {
+		reject()
+		return
+	}
+	if err != nil {
+		failure(c, err)
+		c.Abort()
+		return
+	}
+	if rejectMismatchedActor(c, user.ID) {
+		return
+	}
+	c.Set(principalKey, user)
+	c.Next()
+}
+
+func principal(c *gin.Context) store.Principal {
+	return c.MustGet(principalKey).(store.Principal)
+}
+
+func permit(code string, admin bool) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		t, _ := c.Cookie(cookieName)
-		role := s.role(t, time.Now())
-		if role == "" {
-			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"message": "请重新登录演示环境"})
-			return
-		}
-		if admin && role != "admin" {
-			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"message": "访客仅可查看数据"})
+		p := principal(c)
+		if !p.Can(code) || admin && !p.SecurityAdmin {
+			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"message": "没有执行此操作的权限"})
 			return
 		}
 		c.Next()

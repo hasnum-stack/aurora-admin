@@ -1,12 +1,14 @@
 package store
 
 type ProjectInput struct {
-	Name     string `json:"name"`
-	Owner    string `json:"owner"`
-	Team     string `json:"team"`
-	Status   string `json:"status"`
-	Progress int    `json:"progress"`
-	Deadline string `json:"deadline"`
+	OwnerID      int64  `json:"ownerId"`
+	DepartmentID int64  `json:"departmentId"`
+	Name         string `json:"name"`
+	Owner        string `json:"owner"`
+	Team         string `json:"team"`
+	Status       string `json:"status"`
+	Progress     int    `json:"progress"`
+	Deadline     string `json:"deadline"`
 }
 
 type Project struct {
@@ -16,15 +18,20 @@ type Project struct {
 	ProjectInput
 }
 
-type ProjectQuery struct{ Q, Status, Team string }
+type ProjectQuery struct {
+	Q, Status, Team string
+	DepartmentID    int64
+}
 
 type Member struct {
-	Name   string `json:"name"`
-	Role   string `json:"role"`
-	Team   string `json:"team"`
-	Color  string `json:"color"`
-	Email  string `json:"email"`
-	Status string `json:"status"`
+	ID           int64  `json:"id"`
+	DepartmentID int64  `json:"departmentId"`
+	Name         string `json:"name"`
+	Role         string `json:"role"`
+	Team         string `json:"team"`
+	Color        string `json:"color"`
+	Email        string `json:"email"`
+	Status       string `json:"status"`
 }
 
 type Activity struct {

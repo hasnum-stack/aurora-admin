@@ -19,18 +19,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
-type repository interface {
-	Ping(context.Context) error
-	Projects(context.Context, store.ProjectQuery) ([]store.Project, error)
-	Project(context.Context, string) (store.Project, error)
-	Save(context.Context, string, store.ProjectInput) (store.Project, error)
-	Delete(context.Context, string) error
-	Members(context.Context) ([]store.Member, error)
-	Activity(context.Context) ([]store.Activity, error)
-	Trend(context.Context, int) ([]store.TrendPoint, error)
-}
-
-func New(db repository, sessionKey []byte) *gin.Engine {
+func New(db *store.DB, sessionKey []byte) *gin.Engine {
 	r := gin.New()
 	// Do not trust arbitrary client IP headers. Nginx / API are loopback-only.
 	_ = r.SetTrustedProxies(nil)
@@ -62,43 +51,58 @@ func New(db repository, sessionKey []byte) *gin.Engine {
 		}
 		c.JSON(http.StatusOK, gin.H{"status": "ok", "mode": "demo"})
 	})
-	session := sessions{key: sessionKey}
+	session := sessions{db: db, key: sessionKey}
 	group.POST("/login", session.login)
 	group.POST("/logout", session.logout)
 
-	read := group.Group("", session.require(false))
-	read.GET("/projects", func(c *gin.Context) {
-		f := store.ProjectQuery{Q: strings.TrimSpace(c.Query("q")), Status: c.Query("status"), Team: c.Query("team")}
-		if utf8.RuneCountInString(f.Q) > 160 || utf8.RuneCountInString(f.Team) > 60 || (f.Status != "" && !validStatus(f.Status)) {
-			fail(c, http.StatusBadRequest, "筛选参数无效")
-			return
+	protected := group.Group("", session.authenticated)
+	protected.GET("/session", func(c *gin.Context) { c.JSON(http.StatusOK, principal(c)) })
+	listProjects := func(op string) gin.HandlerFunc {
+		return func(c *gin.Context) {
+			f := store.ProjectQuery{Q: strings.TrimSpace(c.Query("q")), Status: c.Query("status"), Team: c.Query("team")}
+			if raw := c.Query("departmentId"); raw != "" {
+				departmentID, err := strconv.ParseInt(raw, 10, 64)
+				if err != nil || departmentID < 1 {
+					fail(c, http.StatusBadRequest, "无效的部门筛选")
+					return
+				}
+				f.DepartmentID = departmentID
+			}
+			if utf8.RuneCountInString(f.Q) > 160 || utf8.RuneCountInString(f.Team) > 60 || (f.Status != "" && !validStatus(f.Status)) {
+				fail(c, http.StatusBadRequest, "筛选参数无效")
+				return
+			}
+			list, err := db.Projects(c.Request.Context(), principal(c).ID, op, f)
+			respond(c, http.StatusOK, list, err)
 		}
-		list, err := db.Projects(c.Request.Context(), f)
-		respond(c, http.StatusOK, list, err)
+	}
+	protected.GET("/projects", permit("projects.read", false), listProjects("projects.read"))
+	protected.GET("/projects/export", permit("projects.export", false), listProjects("projects.export"))
+	protected.GET("/projects/options", permit("projects.read", false), func(c *gin.Context) {
+		options, err := db.Options(c.Request.Context())
+		respond(c, http.StatusOK, options, err)
 	})
-	read.GET("/projects/:id", func(c *gin.Context) {
-		project, err := db.Project(c.Request.Context(), c.Param("id"))
+	protected.GET("/projects/:id", permit("projects.read", false), func(c *gin.Context) {
+		project, err := db.Project(c.Request.Context(), principal(c).ID, c.Param("id"))
 		respond(c, http.StatusOK, project, err)
 	})
-	read.GET("/team", func(c *gin.Context) {
+	protected.GET("/team", permit("team.read", false), func(c *gin.Context) {
 		list, err := db.Members(c.Request.Context())
 		respond(c, http.StatusOK, list, err)
 	})
-	read.GET("/activity", func(c *gin.Context) {
-		list, err := db.Activity(c.Request.Context())
+	protected.GET("/activity", permit("activity.read", false), func(c *gin.Context) {
+		list, err := db.Activity(c.Request.Context(), principal(c).ID)
 		respond(c, http.StatusOK, list, err)
 	})
-	read.GET("/trend", func(c *gin.Context) {
+	protected.GET("/trend", permit("projects.read", false), func(c *gin.Context) {
 		days, _ := strconv.Atoi(c.DefaultQuery("days", "7"))
 		if days != 7 && days != 30 {
 			fail(c, http.StatusBadRequest, "仅支持 7 或 30 天")
 			return
 		}
-		list, err := db.Trend(c.Request.Context(), days)
-		respond(c, http.StatusOK, list, err)
+		points, err := db.Trend(c.Request.Context(), principal(c).ID, days)
+		respond(c, http.StatusOK, points, err)
 	})
-
-	write := group.Group("", session.require(true))
 	save := func(status int) gin.HandlerFunc {
 		return func(c *gin.Context) {
 			var input store.ProjectInput
@@ -109,19 +113,20 @@ func New(db repository, sessionKey []byte) *gin.Engine {
 				fail(c, http.StatusBadRequest, message)
 				return
 			}
-			project, err := db.Save(c.Request.Context(), c.Param("id"), input)
+			project, err := db.Save(c.Request.Context(), principal(c), c.Param("id"), input)
 			respond(c, status, project, err)
 		}
 	}
-	write.POST("/projects", save(http.StatusCreated))
-	write.PUT("/projects/:id", save(http.StatusOK))
-	write.DELETE("/projects/:id", func(c *gin.Context) {
-		if err := db.Delete(c.Request.Context(), c.Param("id")); err != nil {
+	protected.POST("/projects", permit("projects.create", false), save(http.StatusCreated))
+	protected.PUT("/projects/:id", permit("projects.update", false), save(http.StatusOK))
+	protected.DELETE("/projects/:id", permit("projects.delete", false), func(c *gin.Context) {
+		if err := db.Delete(c.Request.Context(), principal(c), c.Param("id")); err != nil {
 			failure(c, err)
 			return
 		}
 		c.Status(http.StatusNoContent)
 	})
+	organization(protected, db)
 	return r
 }
 
@@ -134,13 +139,10 @@ func validStatus(status string) bool {
 }
 
 func normalize(input *store.ProjectInput) string {
-	input.Name = strings.TrimSpace(input.Name)
-	input.Owner = strings.TrimSpace(input.Owner)
-	input.Team = strings.TrimSpace(input.Team)
-	for _, field := range []string{input.Name, input.Owner, input.Team} {
-		if field == "" || strings.ContainsRune(field, 0) || utf8.RuneCountInString(field) > 60 {
-			return "名称、负责人和部门不能为空或超过 60 个字符"
-		}
+	name, valid := cleanName(input.Name)
+	input.Name = name
+	if !valid || input.OwnerID < 1 || input.DepartmentID < 1 {
+		return "请检查项目名称、负责人和所属部门"
 	}
 	if !validStatus(input.Status) || input.Progress < 0 || input.Progress > 100 {
 		return "状态或进度无效"
@@ -193,14 +195,31 @@ func respond[T any](c *gin.Context, status int, data T, err error) {
 
 func failure(c *gin.Context, err error) {
 	if errors.Is(err, pgx.ErrNoRows) {
-		fail(c, http.StatusNotFound, "项目不存在")
+		fail(c, http.StatusNotFound, "记录不存在或不在数据范围内")
+		return
+	}
+	for _, e := range []error{store.ErrDepartmentCycle, store.ErrDepartmentUsed, store.ErrRoleUsed, store.ErrProtectedRole, store.ErrLastAdmin, store.ErrDuplicate} {
+		if errors.Is(err, e) {
+			fail(c, http.StatusConflict, e.Error())
+			return
+		}
+	}
+	if errors.Is(err, store.ErrDenied) {
+		fail(c, http.StatusForbidden, err.Error())
+		return
+	}
+	if errors.Is(err, store.ErrInvalid) {
+		fail(c, http.StatusBadRequest, err.Error())
 		return
 	}
 	var pgError *pgconn.PgError
 	if errors.As(err, &pgError) {
 		switch pgError.Code {
 		case "23503":
-			fail(c, http.StatusUnprocessableEntity, "负责人不存在")
+			fail(c, http.StatusUnprocessableEntity, "关联记录不存在或仍在使用")
+			return
+		case "23505":
+			fail(c, http.StatusConflict, store.ErrDuplicate.Error())
 			return
 		case "23514", "22007", "22008", "22021":
 			fail(c, http.StatusBadRequest, "项目字段不符合要求")

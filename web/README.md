@@ -15,7 +15,7 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-默认地址为 http://localhost:4173。首次打开时，选择「管理员」或「只读访客」并点击「进入演示」。不需要真实账号或密码。登录后自动返回最初访问的页面。
+默认地址为 http://localhost:4173。首次打开时，选择「管理员」或「只读访客」并点击「进入演示」。不需要真实账号或密码。登录后自动返回最初访问的页面。私有 API 模式改用账号密码，菜单、动作和数据范围由后端真实校验；Pages 的组织管理仅展示只读示例。
 
 - 仓库根目录的 `mise.toml` 统一控制 Node.js 24、pnpm 12 和 Go 1.27；前端依赖由 `web/pnpm-lock.yaml` 锁定。
 - `pnpm lint` / `pnpm format`：检查代码或应用 Biome 格式化与安全修复。
@@ -104,6 +104,8 @@ python3 -m pip install playwright
 python3 -m playwright install chromium
 python3 scripts/smoke.py
 ```
+
+需要测试组织管理时，打开私有服务后使用 `AURORA_ORG_URL=http://127.0.0.1:8080/ python3 scripts/smoke-org.py`，仅对一次性示例库执行。
 
 脚本默认模拟 GitHub Pages 子路径；可用 `AURORA_URL=http://127.0.0.1:8080/ python3 scripts/smoke.py` 对私有 Nginx + Go + PostgreSQL 运行同一套回归（会创建再删除测试项目），不要对真实数据环境运行。截图写入 `artifacts/`。
 
