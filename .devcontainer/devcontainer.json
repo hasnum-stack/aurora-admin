@@ -5,11 +5,19 @@
   "workspaceFolder": "/workspaces/aurora-admin",
   "remoteUser": "vscode",
   "shutdownAction": "stopCompose",
-  "forwardPorts": [8080],
+  "forwardPorts": [
+    8080
+  ],
   "portsAttributes": {
-    "8080": { "label": "AURORA · Nginx", "onAutoForward": "notify" }
+    "8080": {
+      "label": "AURORA · Nginx",
+      "onAutoForward": "notify"
+    }
   },
-  "otherPortsAttributes": { "onAutoForward": "ignore" },
+  "otherPortsAttributes": {
+    "onAutoForward": "ignore"
+  },
   "postCreateCommand": "bash .devcontainer/setup.sh",
-  "waitFor": "postCreateCommand"
+  "waitFor": "postCreateCommand",
+  "postStartCommand": "bash .devcontainer/start-api.sh"
 }

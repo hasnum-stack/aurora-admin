@@ -7,10 +7,13 @@ import styles from './dashboard.module.css';
 import { getTrend, type TrendPoint } from './service';
 
 const x = (i: number) => 43 + i * 92;
-const y = (n: number) => 184 - n * 1.56;
 
 function Plot({ data }: { data: TrendPoint[] }) {
   const [active, setActive] = useState<TrendPoint>();
+  const unit = isMock ? '任务' : '项目';
+  const peak = Math.max(0, ...data.flatMap(({ created, completed }) => [created, completed]));
+  const ceiling = isMock ? 100 : Math.max(4, Math.ceil(peak / 4) * 4);
+  const y = (n: number) => 184 - (n / ceiling) * 156;
   const line = (key: 'created' | 'completed') =>
     data.map((p, i) => `${x(i)},${y(p[key])}`).join(' ');
   const index = active ? data.indexOf(active) : -1;
@@ -19,35 +22,37 @@ function Plot({ data }: { data: TrendPoint[] }) {
       <div className={styles.legend}>
         <span>
           <i style={{ background: '#416bfa' }} />
-          新增任务
+          新增{unit}
         </span>
         <span>
           <i style={{ background: '#37b497' }} />
-          完成任务
+          完成{unit}
         </span>
         <small>{isMock && '模拟数据 · '}单位：项</small>
       </div>
       <svg
         className={styles.plot}
         viewBox="0 0 634 216"
-        aria-label="新增和完成任务趋势"
+        aria-label={`新增和完成${unit}趋势`}
         onMouseLeave={() => setActive(undefined)}
       >
-        <title>任务趋势折线图</title>
+        <title>{unit}趋势折线图</title>
         <defs>
           <linearGradient id="line-fill" x1="0" y1="0" x2="0" y2="1">
             <stop stopColor="#416bfa" stopOpacity=".22" />
             <stop offset="1" stopColor="#416bfa" stopOpacity=".015" />
           </linearGradient>
         </defs>
-        {[0, 25, 50, 75, 100].map((v) => (
-          <g key={v}>
-            <text x="27" y={y(v) + 4} textAnchor="end">
-              {v}
-            </text>
-            <line x1="39" x2="615" y1={y(v)} y2={y(v)} stroke="#dee5ef" strokeDasharray="4 4" />
-          </g>
-        ))}
+        {[0, 1, 2, 3, 4]
+          .map((i) => (i / 4) * ceiling)
+          .map((v) => (
+            <g key={v}>
+              <text x="27" y={y(v) + 4} textAnchor="end">
+                {v}
+              </text>
+              <line x1="39" x2="615" y1={y(v)} y2={y(v)} stroke="#dee5ef" strokeDasharray="4 4" />
+            </g>
+          ))}
         <polygon points={`43,184 ${line('created')} 595,184`} fill="url(#line-fill)" />
         <polyline
           points={line('completed')}
@@ -130,7 +135,7 @@ export function TrendChart() {
   const { data, error, refresh } = useRequest(() => getTrend(days), { refreshDeps: [days] });
   return (
     <Panel
-      title="任务趋势"
+      title={isMock ? '任务趋势' : '项目趋势'}
       extra={
         <Segmented<number>
           size="small"

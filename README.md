@@ -1,118 +1,53 @@
 # AURORA Admin
 
-基于 React 19、TypeScript、Ant Design 6 和 Rsbuild 的单页后台模板，使用 React Router 7、ahooks、Zustand、ECharts 6 和 Biome。面向现代浏览器。
+React 19 / Ant Design 6 / Rsbuild 2 前端 + Go 1.27 / Gin / pgx / PostgreSQL 17 后端。版本统一由根目录 `mise.toml` 管理（Node 24、pnpm 12、Go 1.27）。
 
-[在线预览](https://hasnum-stack.github.io/aurora-admin/) · [项目列表](https://hasnum-stack.github.io/aurora-admin/#/list) · [多级路由示例](https://hasnum-stack.github.io/aurora-admin/#/demo/reports/delivery)
+- **[公开预览](https://hasnum-stack.github.io/aurora-admin/)**：GitHub Pages 只部署 `web/dist`，使用浏览器 Mock，不连接数据库。
+- **完整开发预览**：本机 Dev Container 或个人 Codespace，Nginx 在同一地址提供前端和 `/api/`，项目数据写入 PostgreSQL。仅存放演示数据。
+
+## 目录
+
+```text
+web/                      React + Rsbuild 前端、配置与测试
+  src/galaxy/             业务页面和各自的 service.ts
+  src/components/Chart/   原生 ECharts 通用组件与 Hook
+server/
+  cmd/aurora/             入口、连接配置和服务关闭
+  internal/api/           Gin 路由、校验与演示会话
+  internal/store/         pgx 数据访问、版本化 SQL 与初始数据
+.devcontainer/            Go、Nginx 和本地 PostgreSQL 开发环境
+.github/workflows/         公开 Pages 构建与独立 Go 检查
+mise.toml
+```
 
 ## 启动
 
-安装并[激活 mise](https://mise.jdx.dev/getting-started.html)，进入项目后直接运行：
+**只跑前端**：安装并激活 [mise](https://mise.jdx.dev/getting-started.html)，在仓库根目录执行：
 
 ```sh
 mise install
+cd web
 pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-默认地址为 http://localhost:4173。首次打开时，选择「管理员」或「只读访客」并点击「进入演示」。不需要真实账号或密码。登录后自动返回最初访问的页面。
+访问 `http://localhost:4173`。选择「管理员」或「只读访客」体验，账号和数据均为演示。更多见 [前端说明](web/README.md)。
 
-- `mise.toml` 只指定 Node.js 24 和 pnpm 12 大版本；具体依赖由 `pnpm-lock.yaml` 锁定。
-- `pnpm lint` / `pnpm format`：检查代码或应用 Biome 格式化与安全修复。
-- `pnpm test` / `pnpm typecheck`：请求库单元测试和 TypeScript 类型检查。
-- `pnpm build` / `pnpm preview`：构建并预览生产包。
-- `pnpm offline`：生成可直接打开的 `dist-offline/index.html`。离线构建单独内联脚本和样式，不影响常规构建的路由懒加载。旧的 `python3 scripts/export-preview.py` 命令也可生成根目录的 `aurora-preview.html`。
+**跑完整项目**：用 VS Code **Reopen in Container**，或从自己的 GitHub 仓库创建 Codespace。Dev Container 会安装依赖、构建前后端、启动 API 并初始化独立数据库。打开 **Ports → 8080** 的 **Private** 地址（建议在新浏览器标签页打开）。本机 Docker Compose 下同一地址为 `http://localhost:8080`。手工启动、重建与备份见 [开发容器说明](.devcontainer/README.md)。
 
-## 功能与目录
+## 数据和权限
 
-```text
-build-config/             Rsbuild 配置与离线构建选项
-src/
-  main.tsx                React 入口
-  App.tsx                 ConfigProvider、Ant Design App、RouterProvider
-  galaxy/                 业务页面，按模块组织
-    dashboard/            指标卡、7/30 天任务趋势、状态分布、近期项目
-    list/                 部门图表联动、搜索筛选、分页、增删改查、CSV 导出
-      components/         项目表格、编辑器
-      service.ts          项目接口
-      types.ts            业务模型
-    nested-demo/reports/  多级菜单 → 项目报表 → 交付进度 / 团队分布
-    login/                模拟身份切换
-    team/                 成员搜索
-    activity/             模拟动态
-    settings/             工作空间偏好与示例重置
-  router/                 路由、权限、菜单与面包屑
-  layouts/                管理端主布局、响应式导航
-  components/             跨页面通用组件
-    Chart/                ECharts 通用组件、Hook 与按需注册
-  hooks/                  通用数据加载逻辑
-  utils/request.ts        统一 Fetch 请求库
-  services/client.ts      选择 API 地址和传输方式
-  mocks/                  本地 Request → Response 模拟接口
-  stores/                 会话与偏好
-  styles/                 基础样式、antd 主题
-tests/                    单元测试
-scripts/                  浏览器冒烟测试、离线导出
-```
+- `GET /api/health`：就绪检查；`POST /api/login` 和 `POST /api/logout`：切换演示身份。
+- `GET /api/projects` 支持 `q`、`status`、`team`；`GET/PUT/DELETE /api/projects/:id` 查改删；`POST /api/projects` 新建。页面在完整匹配集上计算部门图表，本地分页。
+- `GET /api/team`、`GET /api/trend?days=7`（也支持 30 天）和 `GET /api/activity` 读取库中成员、按时间段聚合的项目与最近变更。趋势以 UTC 为准，基于当前项目记录，不是审计报表。
+- PostgreSQL 只走共享 Unix socket，不监听网络，也不转发 5432。真实 API 只监听共享网络命名空间的回环地址；从 8080 私有预览访问。现有 Pages 不会部署 Go。
+- 管理员/只读访客是**演示角色**，任何能访问该开发环境的人都能切换角色。API 有会话检查，不是生产认证；Go 默认拒绝启动，开发脚本显式启用演示模式。不要公开 8080、上传真实数据、把备份或本地配置提交到 Git。API 重启后请重新登录。
 
-新建模块时，在 `src/galaxy/<模块名>/` 内维护页面、`service.ts`、类型与 CSS Modules；在 `src/router/navigation.tsx` 注册懒加载页面，菜单与面包屑使用同一份路由信息。优先通过组件 props、语义化样式和主题 Token 控制 antd 表现。
-
-## 图表
-
-```tsx
-import { Chart } from '@/components/Chart';
-
-<Chart
-  ariaLabel="项目数量"
-  height={160}
-  option={{
-    xAxis: { type: 'category', data: ['研发', '设计'] },
-    yAxis: { type: 'value' },
-    series: { type: 'bar', data: [5, 3] },
-  }}
-/>;
-```
-
-可从同一入口导入 `useECharts`、`EChartsOption` 与事件类型。提供完整、不可原地修改的 option；组件会比较配置内容，业务不必用 `useMemo`。配置中的 formatter 等函数按引用比较；如果每次重新创建它，视为配置变化。事件回调使用最新版本，业务不必用 `useCallback`。容器必须有尺寸，宽高变化自动调整，隐藏为零尺寸时等待恢复。使用 Hook 时直接把回调传给元素（`ref={containerRef}`）；可以等数据就绪后才渲染容器，移除或替换容器时会释放旧实例。按需注册集中在 `src/components/Chart/echarts.ts`，当前加载柱状图和 SVG renderer。
-
-项目列表先按关键词和状态获取完整匹配集，再聚合部门图表及本地筛部门；表格分页不会改变统计。点击柱条可选中或取消部门，也可用下拉筛选。若接入服务端分页，应由后端另外返回同口径的全量部门统计。
-
-## 接口与数据边界
-
-业务页面通过 `service.ts` 调用统一客户端。请求库支持查询参数、请求头、JSON、HTTP 错误、主动取消和超时（默认 15 秒）。
-
-```ts
-import { request } from '@/services/client';
-import type { Project } from './types';
-
-export function searchProjects(q: string, signal?: AbortSignal) {
-  return request<Project[]>('projects', { query: { q }, signal });
-}
-```
-
-默认不发送业务网络请求。项目数据保存在当前浏览器的 localStorage，管理员可从「系统设置」重置；登录身份和偏好保存在 sessionStorage。指标与报表根据示例项目计算，历史任务趋势和动态为演示数据。
-
-要接入后端，在本地 `.env.local` 配置 `PUBLIC_API_BASE=/api` 或绝对 API 地址，重启开发服务。此时客户端改用浏览器 Fetch，并要求后端实现对应的 API 协议。以 `PUBLIC_` 开头的变量会进入浏览器，不能放密钥。演示身份选择和前端路由守卫不提供真实安全保障，上线前必须接入正式的认证和服务端鉴权。
-
-## 验证与部署
-
-可选的浏览器回归检查：
+## 校验
 
 ```sh
-pnpm build
-python3 -m pip install playwright
-python3 -m playwright install chromium
-python3 scripts/smoke.py
+(cd web && pnpm lint && pnpm typecheck && pnpm test && pnpm build)
+(cd server && go vet ./... && go test ./...)
 ```
 
-脚本在临时本地端口模拟 GitHub Pages 子路径，覆盖登录、列表、路由刷新、权限和窄屏导航，截图写入 `artifacts/`。
-
-图表实例生命周期可单独回归：
-
-```sh
-pnpm exec rsbuild build --mode development --config build-config/chart-test.config.ts
-python3 scripts/smoke-chart.py
-```
-
-这里使用 development 模式，验证 StrictMode 下正常初始化和释放，以及容器延迟挂载、替换与移除。
-
-GitHub Pages 的发布源选择 GitHub Actions。推送到 `main` 会执行依赖安装、Biome 检查、单测、类型检查、生产构建和发布。路由使用 Hash 模式，静态资源采用相对路径，不需要服务器重写规则。
+Go 集成测试需要通过 `AURORA_TEST_DSN` 指定一次性 PostgreSQL 测试库，CI 自动提供。CI 的 Pages 任务不运行数据库，`PUBLIC_API_BASE` 置空；连库的构建用 `PUBLIC_API_BASE=/api pnpm build`。

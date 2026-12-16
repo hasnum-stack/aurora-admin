@@ -16,6 +16,10 @@ artifacts.mkdir(exist_ok=True)
 
 @contextmanager
 def entry_url():
+    remote = os.getenv('AURORA_URL')
+    if remote:
+        yield remote.rstrip('/') + '/'
+        return
     entry = os.getenv('AURORA_ENTRY')
     if entry:
         yield (root / entry).as_uri()
@@ -66,7 +70,7 @@ with entry_url() as url, sync_playwright() as p:
         button('进入演示').click()
         heading('运营概览')
         expect(page.get_by_text('智能客服工作台', exact=True)).to_be_visible()
-        chart = page.get_by_label('新增和完成任务趋势')
+        chart = page.get_by_label(re.compile(r'新增和完成(任务|项目)趋势'))
         old = chart.text_content()
         page.get_by_text('近 30 天',exact=True).click()
         expect(chart).not_to_have_text(old)

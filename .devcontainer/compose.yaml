@@ -1,6 +1,8 @@
 services:
   app:
     build: .
+    init: true
+    working_dir: /workspaces/aurora-admin
     command: sleep infinity
     # 在开发终端和 Codespaces 里都用 localhost:8080 访问 Nginx。
     network_mode: service:nginx
@@ -19,6 +21,8 @@ services:
 
   nginx:
     image: nginx:1.30-alpine
+    ports:
+      - '127.0.0.1:8080:8080'
     restart: unless-stopped
     volumes:
       - ..:/srv/aurora:ro

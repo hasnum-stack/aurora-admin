@@ -17,9 +17,16 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    env:
+      PUBLIC_API_BASE: ''
     steps:
       - uses: actions/checkout@v4
       - uses: jdx/mise-action@v5.0.0
+        with:
+          install_args: node pnpm
       - name: Verify tool versions
         run: |
           node --version
@@ -31,7 +38,7 @@ jobs:
       - run: pnpm build
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: dist
+          path: web/dist
   deploy:
     needs: build
     runs-on: ubuntu-latest

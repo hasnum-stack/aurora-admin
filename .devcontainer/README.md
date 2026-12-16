@@ -1,30 +1,49 @@
-# AURORA 云端开发环境
+# AURORA 私有开发环境
 
-这是个人开发环境，不是常驻服务器。Nginx 提供前端静态预览，PostgreSQL 是独立的空库。前端仍使用 Mock 数据，尚未接入 Go API。
+用于开发和演示，不是生产服务。Nginx 提供 `web/dist` 并将同源 `/api/` 代理到 Go；PostgreSQL 17 只监听容器共享的 Unix socket。
 
-## 创建和恢复
+## 启动与恢复
 
-1. 在 GitHub 仓库的 **Code → Codespaces → … → New with options** 选择包含本配置的分支和 **2 核**机器，确认由个人免费额度承担后再创建。
-2. 首次创建会启动 Nginx 和 PostgreSQL，通过 mise 安装 Node 24、pnpm 12 和 Go 1.27，再安装依赖并构建。打开 **Ports → 8080** 的预览地址，保持 **Private**。配置失败时可在终端运行 `bash .devcontainer/setup.sh` 重试。
-3. 用完在 [Codespaces 列表](https://github.com/codespaces) 点 **… → Stop codespace**。下次点击原环境名称即可恢复，服务随环境启动，不必再创建一个。
+在仓库选择 **Code → Codespaces → New with options**，选择本分支和个人 **2 核**机器，确认在免费额度内再创建。也可在带 Docker 的 VS Code 中打开 Dev Container。首次自动构建、启动和初始化，打开 **Ports → 8080**，确认是 **Private**，在浏览器新标签页打开。用完可在 Codespaces 列表中手动 **Stop**，下次打开同一个环境。
 
-## 日常操作
+本机 Docker（不用 VS Code）：
 
-在仓库根目录直接执行：
-
-```bash
-pnpm build          # 重新生成 dist，刷新 8080 预览
-curl -I http://localhost:8080/
-go version
-psql -c 'SELECT current_database(), current_user;'
+```sh
+docker compose -f .devcontainer/compose.yaml up -d --build
+docker compose -f .devcontainer/compose.yaml exec -u vscode app bash .devcontainer/setup.sh
 ```
 
-要热更新可运行 `pnpm dev`，在 Ports 手动转发 `4173`，保持私有。Go 只在开发容器中配置，不影响前端项目的 mise 设置。
+在容器内一键重跑整个设置：
 
-PostgreSQL 17 不监听 TCP，不转发 5432。终端已设置 `PGHOST=/var/run/postgresql`、`PGUSER=aurora` 和 `PGDATABASE=aurora`。直接运行 `psql` 即可进入数据库，输入 `\q` 退出。开发容器通过共享的 Unix 套接字免密访问，只放测试数据。
+```sh
+bash .devcontainer/setup.sh
+```
 
-## 免费额度和数据
+## 日常开发
 
-- [GitHub Free 个人账户](https://docs.github.com/en/billing/concepts/product-billing/github-codespaces)每月含 120 核时，2 核约可运行 60 小时，另含 15 GB·月存储。停机后仍占存储。先检查剩余额度和付费限制；如提示付费，不要继续。
-- [默认闲置 30 分钟停机，停机后连续 30 天不活跃会自动删除](https://docs.github.com/en/codespaces/about-codespaces/understanding-the-codespace-lifecycle)，以账户设置为准。关闭网页不等于立即停机。
-- 数据保存在 `pg-data` 命名卷中，正常停止、恢复同一环境可保留。重建或删除前，先运行 `pg_dump -Fc aurora -f aurora.dump.local`，将备份下载到本机，不要提交到仓库。删除 Codespace 后不能依赖该卷恢复。
+```sh
+# 容器终端，仓库根目录
+(cd web && PUBLIC_API_BASE=/api pnpm build)
+(cd server && go build -o ../.aurora.local/aurora-api ./cmd/aurora)
+bash .devcontainer/start-api.sh --restart
+curl -fsS http://localhost:8080/api/health
+tail -n 50 .aurora.local/api.log
+
+# 前端热更新，可手工私有转发 4173
+cd web
+PUBLIC_API_BASE=/api pnpm dev
+```
+
+普通重开会自动恢复 Go；Go 进程重启后浏览器需要重新登录。只查看数据库时，在容器内直接运行 `psql`。API 端口 8090 和数据库端口 5432 都不要公开转发；本机 8080 只发布到 `127.0.0.1`。
+
+## 数据与备份
+
+初始化 SQL 只执行一次，以后重启不会补回已删除记录。数据位于 `pg-data` 命名卷；不要执行 `docker compose down -v`，删除或重建 Codespace 前先备份并下载至本机：
+
+```sh
+pg_dump -Fc aurora -f aurora.dump.local
+```
+
+在**新的空数据库**（不是已初始化数据库）中用 `pg_restore --exit-on-error -d <空数据库名> aurora.dump.local` 恢复。备份、日志和数据库不能放进 Git。仅放演示数据；此环境不提供生产账号登录。
+
+Codespaces 停机后仍可能计入存储额度。创建前确认 [个人计划用量与预算](https://docs.github.com/en/billing/concepts/product-billing/github-codespaces)，不要为这个示例启用付费。

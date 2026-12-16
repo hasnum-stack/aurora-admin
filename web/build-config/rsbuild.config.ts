@@ -8,6 +8,6 @@ export default defineConfig({
     title: 'AURORA | 运营管理平台',
     tags: [{ tag: 'meta', attrs: { name: 'theme-color', content: '#f4f7fc' } }],
   },
-  server: { port: 4173 },
+  server: { port: 4173, proxy: { '/api': 'http://127.0.0.1:8090' } },
   output: { assetPrefix: './' },
 });

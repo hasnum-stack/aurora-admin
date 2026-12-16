@@ -2,14 +2,21 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# Go 只装在开发容器里，前端的版本仍由仓库根目录 mise.toml 管理。
-mise use --global go@1.27
 mise install
 go version
 node -v
 pnpm -v
-pnpm install --frozen-lockfile
-pnpm build
-
+(
+  cd web
+  pnpm install --frozen-lockfile
+  PUBLIC_API_BASE=/api pnpm build
+)
+mkdir -p .aurora.local
+(
+  cd server
+  go build -mod=readonly -o ../.aurora.local/aurora-api ./cmd/aurora
+)
+bash .devcontainer/start-api.sh --restart
 curl -fsS http://localhost:8080/index.html -o /dev/null
-psql -X -v ON_ERROR_STOP=1 -c 'SELECT current_database(), current_user;'
+curl -fsS http://localhost:8080/api/health
+echo
