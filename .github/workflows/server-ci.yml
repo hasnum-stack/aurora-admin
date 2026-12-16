@@ -39,7 +39,7 @@ jobs:
       - name: Test Go API with PostgreSQL
         working-directory: server
         env:
-          AURORA_TEST_DSN: postgresql://aurora:test-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/aurora_test?sslmode=disable
+          AURORA_TEST_DSN: postgresql://aurora:test-only@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/aurora_test?sslmode=disable
         run: |
           go vet ./...
           go test -mod=readonly -count=1 ./...
