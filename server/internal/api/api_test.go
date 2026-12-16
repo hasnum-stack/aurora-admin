@@ -157,11 +157,37 @@ func TestOrgRBACPostgres(t *testing.T) {
 		do(c, "POST", "login", map[string]string{"username": user, "password": password}, nil, status)
 	}
 	admin, viewer, limited := client(), client(), client()
+	defaultAppearance := store.Appearance{ThemeBackgroundID: "aurora", BackgroundOpacity: 0.12, Theme: store.ThemeTokens{ColorPrimary: "#3E63EC"}}
+	viewerAppearance := store.Appearance{ThemeBackgroundID: "ocean", BackgroundOpacity: 0, Theme: store.ThemeTokens{ColorPrimary: "#0D9488"}}
+	assertAppearance := func(c *http.Client, method string, input any, want store.Appearance) {
+		t.Helper()
+		var got store.Appearance
+		do(c, method, "appearance", input, &got, 200)
+		if got != want {
+			t.Fatalf("%s appearance: got %#v want %#v", method, got, want)
+		}
+	}
 	do(admin, "GET", "projects", nil, nil, 401)
+	do(admin, "GET", "appearance", nil, nil, 401)
+	do(admin, "PUT", "appearance", viewerAppearance, nil, 401)
 	do(admin, "POST", "login", map[string]string{"role": "admin"}, nil, 400)
 	login(admin, "admin", "wrong password", 401)
 	login(admin, "admin", store.DemoAdminPassword, 200)
 	login(viewer, "viewer", store.DemoViewerPassword, 200)
+	assertAppearance(viewer, "GET", nil, defaultAppearance)
+	assertAppearance(viewer, "PUT", viewerAppearance, viewerAppearance)
+	do(viewer, "PUT", "appearance", json.RawMessage(`{"userId":7,"themeBackgroundId":"ocean","backgroundOpacity":0,"theme":{"colorPrimary":"#0D9488"}}`), nil, 400)
+	do(viewer, "PUT", "appearance", json.RawMessage(`{"themeBackgroundId":"aurora","backgroundOpacity":null,"theme":{"colorPrimary":"#3E63EC"}}`), nil, 400)
+	do(viewer, "PUT", "appearance", json.RawMessage(`{"themeBackgroundId":"forest","backgroundOpacity":0.12,"theme":{"colorPrimary":"#3E63EC"}}`), nil, 400)
+	assertAppearance(viewer, "GET", nil, viewerAppearance)
+	assertAppearance(admin, "GET", nil, defaultAppearance)
+	do(viewer, "POST", "logout", nil, nil, 204)
+	do(viewer, "GET", "appearance", nil, nil, 401)
+	login(viewer, "viewer", store.DemoViewerPassword, 200)
+	if err := db.Migrate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	assertAppearance(viewer, "GET", nil, viewerAppearance)
 	do(viewer, "POST", "projects", struct{}{}, nil, 403)
 	do(viewer, "POST", "roles", struct{}{}, nil, 403)
 	var migrated store.Project
@@ -315,8 +341,16 @@ func TestOrgRBACPostgres(t *testing.T) {
 	do(limited, "DELETE", "projects/"+peer.ID, nil, nil, 204)
 
 	in.Enabled = false
+	appearanceActor, err := db.Principal(ctx, u.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
 	do(admin, "PUT", "users/"+id(u.ID), in, nil, 200)
 	do(limited, "GET", "projects", nil, nil, 401)
+	do(limited, "PUT", "appearance", viewerAppearance, nil, 401)
+	if _, err := db.SaveAppearance(ctx, appearanceActor, viewerAppearance); !errors.Is(err, pgx.ErrNoRows) {
+		t.Fatalf("revoked appearance user passed the atomic update predicate: %v", err)
+	}
 	login(limited, in.Username, password, 401)
 
 	var administrator store.Principal
@@ -351,6 +385,25 @@ func TestOrgRBACPostgres(t *testing.T) {
 		t.Fatal("stale browser actor was not rejected")
 	}
 	do(admin, "GET", "projects/"+custom.ID, nil, nil, 200)
+	appearanceBody, err := json.Marshal(viewerAppearance)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req, err = http.NewRequest("PUT", server.URL+"/api/appearance", bytes.NewReader(appearanceBody))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Aurora-Actor", id(u.ID))
+	resp, err = admin.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+	if resp.StatusCode != 409 || resp.Header.Get("X-Aurora-Session-Changed") != "1" {
+		t.Fatal("stale browser actor was not rejected for appearance")
+	}
+	assertAppearance(admin, "GET", nil, defaultAppearance)
 
 	deptRole.Note = "改说明"
 	do(admin, "PUT", "roles/"+id(deptRole.ID), map[string]any{"name": deptRole.Name, "note": deptRole.Note, "grants": deptRole.Grants}, nil, 200)

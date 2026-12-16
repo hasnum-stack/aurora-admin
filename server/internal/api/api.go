@@ -57,6 +57,7 @@ func New(db *store.DB, sessionKey []byte) *gin.Engine {
 
 	protected := group.Group("", session.authenticated)
 	protected.GET("/session", func(c *gin.Context) { c.JSON(http.StatusOK, principal(c)) })
+	appearance(protected, db)
 	listProjects := func(op string) gin.HandlerFunc {
 		return func(c *gin.Context) {
 			f := store.ProjectQuery{Q: strings.TrimSpace(c.Query("q")), Status: c.Query("status"), Team: c.Query("team")}

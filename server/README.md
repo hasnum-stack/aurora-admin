@@ -45,6 +45,23 @@ curl -fsS -b aurora-cookies.local 'http://localhost:8080/api/projects'
 
 私有演示的初始账号：`admin / Aurora-Admin-2026!` 和 `viewer / Aurora-Viewer-2026!`。这些不是生产凭据。创建真实开发用户后建议改掉默认密码，不开放预览端口，不放公司或个人业务数据。内置系统角色不可删改；新建可自定义角色可授予读取/业务权限，角色与账号的授权管理只允许系统管理员，且最后一个可登录管理员不能被停用或移除。组织修改会在事务锁内再次核验管理员身份，并串行检查部门循环和最后管理员。
 
+## 再看一个例子：保存个人主题
+
+`GET /api/appearance` 读取当前账号的主题。`PUT /api/appearance` 用完整的新设置替换旧设置，成功后把数据库实际保存的对象返回给界面。请求体示例：
+
+```json
+{
+  "themeBackgroundId": "ocean",
+  "backgroundOpacity": 0.12,
+  "theme": { "colorPrimary": "#0D9488" }
+}
+```
+
+- [路由与校验](internal/api/appearance.go)：先用签名 Cookie 确认是哪个账号，再检查 JSON 的每个字段。透明度可设为 `0`（不显示背景），最大 `0.30`；背景与主色必须匹配五种预设之一。`theme` 留作未来的扁平 Token 对象，目前只接受 `colorPrimary`。
+- [写入](internal/store/appearance.go)：后端用会话里的账号查找用户，前端不能指定目标用户。写入 SQL 同时检查账号启用和会话版本，所以即使校验会话后、写入前账号被停用或改了密码，旧请求也不能继续写。
+- [迁移](internal/store/sql/003_appearance.sql)：只给 `users` 表加一个 JSONB 列。JSONB 是 PostgreSQL 存放 JSON 的字段类型。老账号和新账号都有相同默认主题，不重建已有用户或项目。改主题只更新自己的那一行。
+- 公开 Pages 的主题设定属于本地演示，不调用私有 API。
+
 ## 验证与维护
 
 ```sh

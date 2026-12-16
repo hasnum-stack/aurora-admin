@@ -141,12 +141,18 @@ with entry_url() as url, sync_playwright() as p:
         menu('项目管理')
         heading('项目管理')
         facet = page.get_by_role('img', name=re.compile('各部门项目数量'))
-        bar = facet.locator('path[fill="#4568f2"]').first
         expect(facet).to_have_attribute('aria-label', re.compile('前端研发 3 项'))
         expect(facet.locator('svg')).to_be_visible()
         # A real click filters the table, while the facet keeps the other departments.
-        box = bar.bounding_box()
-        assert box and box['width'] > 0
+        box = page.wait_for_function("""() => {
+          const shell = document.querySelector('.appearance-shell');
+          if (!shell) return false;
+          const color = getComputedStyle(shell).getPropertyValue('--primary').trim().toLowerCase();
+          const paths = document.querySelectorAll('[aria-label^="各部门项目数量"] svg path[fill]');
+          const bar = Array.from(paths).find(path => path.getAttribute('fill').toLowerCase() === color);
+          const rect = bar?.getBoundingClientRect();
+          return rect?.width > 0 ? {x: rect.x, y: rect.y, width: rect.width, height: rect.height} : false;
+        }""").json_value()
         bar_x = box['x'] + box['width'] / 2
         bar_y = box['y'] + box['height'] / 2
         page.mouse.click(bar_x, bar_y)

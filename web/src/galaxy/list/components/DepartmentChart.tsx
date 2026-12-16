@@ -1,5 +1,5 @@
 import { BarChartOutlined } from '@ant-design/icons';
-import { Button, Empty, Tag } from 'antd';
+import { Button, Empty, Tag, theme } from 'antd';
 import { Chart, type EChartsOption } from '@/components/Chart';
 import { Panel } from '@/components/Shared';
 import type { Department } from '@/galaxy/org/types';
@@ -14,6 +14,7 @@ type Props = {
 };
 
 export function DepartmentChart({ departments, matches, selected, onSelect }: Props) {
+  const { token } = theme.useToken();
   const counts = new Map<number, number>();
   for (const p of matches) counts.set(p.departmentId, (counts.get(p.departmentId) ?? 0) + 1);
   const entries = departments
@@ -37,7 +38,7 @@ export function DepartmentChart({ departments, matches, selected, onSelect }: Pr
       data: entries.map((entry) => entry.label),
       axisTick: { show: false },
       axisLine: { show: false },
-      axisLabel: { color: '#51617a', width: 89, overflow: 'truncate' },
+      axisLabel: { color: token.colorTextSecondary, width: 89, overflow: 'truncate' },
       triggerEvent: true,
     },
     tooltip: { trigger: 'item', renderMode: 'richText', confine: true },
@@ -47,13 +48,13 @@ export function DepartmentChart({ departments, matches, selected, onSelect }: Pr
       barWidth: 12,
       cursor: 'pointer',
       showBackground: true,
-      backgroundStyle: { color: '#eff3fb', borderRadius: 6 },
-      label: { show: true, position: 'right', color: '#405171', fontWeight: 600 },
+      backgroundStyle: { color: token.colorFillQuaternary, borderRadius: 6 },
+      label: { show: true, position: 'right', color: token.colorText, fontWeight: 600 },
       data: entries.map(({ id, label, count }) => ({
         name: label,
         value: count,
         itemStyle: {
-          color: !selected || selected === id ? '#4568f2' : '#b8c7f3',
+          color: !selected || selected === id ? token.colorPrimary : token.colorPrimaryBorder,
           borderRadius: 6,
         },
       })),
@@ -72,7 +73,7 @@ export function DepartmentChart({ departments, matches, selected, onSelect }: Pr
             清除部门筛选
           </Button>
         ) : (
-          <Tag color="blue" variant="filled">
+          <Tag color={token.colorPrimary} variant="filled">
             {matches.length} 个项目
           </Tag>
         )

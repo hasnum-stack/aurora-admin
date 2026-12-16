@@ -6,7 +6,7 @@ import {
   ClockCircleOutlined,
   TeamOutlined,
 } from '@ant-design/icons';
-import { Button, Card, Space } from 'antd';
+import { Button, Card, Space, theme } from 'antd';
 import dayjs from 'dayjs';
 import { useNavigate } from 'react-router';
 import { LoadError, Loading, PageHeader, Panel } from '@/components/Shared';
@@ -17,10 +17,12 @@ import { useWorkspaceData } from '@/hooks/useWorkspaceData';
 import styles from './dashboard.module.css';
 import { TrendChart } from './TrendChart';
 
+// Project statuses are categorical and keep the same meaning across themes.
 const palette = ['#416bfa', '#37b497', '#adbee5', '#f2af53'];
 
 export default function Dashboard() {
   const navigate = useNavigate();
+  const { token } = theme.useToken();
   const { projects, members, departments, loading, error, retry, refresh } = useWorkspaceData();
   if (error) return <LoadError error={error} retry={retry} />;
   if (loading && !members.length) return <Loading />;
@@ -32,7 +34,7 @@ export default function Dashboard() {
       label: '项目总数',
       value: projects.length,
       icon: <AppstoreOutlined />,
-      color: '#416bfa',
+      color: token.colorPrimary,
       sub: `${counts[2]} 个待启动`,
     },
     {

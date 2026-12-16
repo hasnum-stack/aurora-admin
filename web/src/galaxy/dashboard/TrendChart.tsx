@@ -1,5 +1,5 @@
 import { useRequest } from 'ahooks';
-import { Segmented } from 'antd';
+import { Segmented, theme } from 'antd';
 import { useState } from 'react';
 import { LoadError, Loading, Panel } from '@/components/Shared';
 import { isMock } from '@/services/client';
@@ -10,6 +10,7 @@ const x = (i: number) => 43 + i * 92;
 
 function Plot({ data }: { data: TrendPoint[] }) {
   const [active, setActive] = useState<TrendPoint>();
+  const { token } = theme.useToken();
   const unit = isMock ? '任务' : '项目';
   const peak = Math.max(0, ...data.flatMap(({ created, completed }) => [created, completed]));
   const ceiling = isMock ? 100 : Math.max(4, Math.ceil(peak / 4) * 4);
@@ -21,7 +22,7 @@ function Plot({ data }: { data: TrendPoint[] }) {
     <>
       <div className={styles.legend}>
         <span>
-          <i style={{ background: '#416bfa' }} />
+          <i style={{ background: token.colorPrimary }} />
           新增{unit}
         </span>
         <span>
@@ -39,8 +40,8 @@ function Plot({ data }: { data: TrendPoint[] }) {
         <title>{unit}趋势折线图</title>
         <defs>
           <linearGradient id="line-fill" x1="0" y1="0" x2="0" y2="1">
-            <stop stopColor="#416bfa" stopOpacity=".22" />
-            <stop offset="1" stopColor="#416bfa" stopOpacity=".015" />
+            <stop stopColor={token.colorPrimary} stopOpacity=".22" />
+            <stop offset="1" stopColor={token.colorPrimary} stopOpacity=".015" />
           </linearGradient>
         </defs>
         {[0, 1, 2, 3, 4]
@@ -64,7 +65,7 @@ function Plot({ data }: { data: TrendPoint[] }) {
         <polyline
           points={line('created')}
           fill="none"
-          stroke="#416bfa"
+          stroke={token.colorPrimary}
           strokeWidth="3.2"
           strokeLinejoin="round"
         />
@@ -78,7 +79,7 @@ function Plot({ data }: { data: TrendPoint[] }) {
               cy={y(p.created)}
               r={p === active ? 5 : 3.7}
               fill="white"
-              stroke="#416bfa"
+              stroke={token.colorPrimary}
               strokeWidth="2.4"
             />
             <circle

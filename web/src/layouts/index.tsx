@@ -25,6 +25,7 @@ import {
 } from 'antd';
 import { Suspense, useEffect, useState } from 'react';
 import { Link, Outlet, useLocation, useMatches, useNavigate } from 'react-router';
+import { AppearanceControl } from '@/appearance/AppearanceControl';
 import { Brand, Loading } from '@/components/Shared';
 import { logout } from '@/galaxy/login/service';
 import { type Navigation, navigation, visibleNavigation } from '@/router/navigation';
@@ -139,7 +140,8 @@ export default function WorkspaceLayout() {
           open={open}
           onClose={() => setOpen(false)}
           closable={false}
-          styles={{ body: { padding: 0 } }}
+          getContainer={false}
+          styles={{ section: { background: 'transparent' }, body: { padding: 0 } }}
         >
           {sidebar}
         </Drawer>
@@ -189,6 +191,7 @@ export default function WorkspaceLayout() {
                 />
               </Badge>
             )}
+            <AppearanceControl />
             <Dropdown
               trigger={['click']}
               menu={{
@@ -206,7 +209,7 @@ export default function WorkspaceLayout() {
               }}
             >
               <button type="button" className={styles.profile} aria-label="个人菜单">
-                <Avatar size={34} style={{ background: '#294278' }}>
+                <Avatar size={34} style={{ background: 'var(--primary)' }}>
                   {user?.name.slice(0, 1)}
                 </Avatar>
                 {!mobile && (

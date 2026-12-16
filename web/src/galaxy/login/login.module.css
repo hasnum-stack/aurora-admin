@@ -3,7 +3,12 @@
   display: grid;
   place-items: center;
   padding: 24px;
-  background: radial-gradient(ellipse at 23% 78%, #dce6ff, transparent 55%), #f2f6ff;
+  position: relative;
+}
+.palette {
+  position: absolute;
+  inset: 16px 16px auto auto;
+  z-index: 1;
 }
 .card {
   display: grid;
@@ -12,7 +17,7 @@
   overflow: hidden;
   border-radius: 24px;
   background: white;
-  box-shadow: 0 22px 80px #314d8d1f;
+  box-shadow: 0 22px 80px color-mix(in srgb, var(--primary) 16%, transparent);
 }
 .art {
   min-height: 520px;
@@ -20,8 +25,12 @@
   overflow: hidden;
   color: white;
   background:
-    radial-gradient(ellipse at 96% 24%, #7196ff, transparent 60%),
-    linear-gradient(140deg, #1b3488, #416cf3 66%, #759aff);
+    radial-gradient(
+      ellipse at 96% 24%,
+      color-mix(in srgb, var(--primary) 82%, white),
+      transparent 65%
+    ),
+    linear-gradient(140deg, color-mix(in srgb, var(--primary) 54%, #101b32), var(--primary) 88%);
 }
 .grid {
   position: absolute;
@@ -39,7 +48,7 @@
 .copy span {
   font-size: 11px;
   letter-spacing: 3px;
-  color: #dcf0ff;
+  color: #fff;
 }
 .copy strong {
   display: block;
@@ -50,7 +59,7 @@
 }
 .copy p {
   font-size: 15px;
-  color: #e1ecff;
+  color: #fff;
   letter-spacing: 1px;
 }
 .art svg {
@@ -86,6 +95,11 @@
   .art {
     display: none;
   }
+  .palette {
+    position: absolute;
+    inset: 16px 16px auto auto;
+    z-index: 1;
+  }
   .card {
     grid-template-columns: 1fr;
     max-width: 450px;
@@ -94,6 +108,6 @@
     padding: 42px 25px;
   }
   .page {
-    padding: 14px;
+    padding: 58px 14px 20px;
   }
 }

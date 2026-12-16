@@ -8,6 +8,7 @@ import { useRequest } from 'ahooks';
 import { Alert, Button, Form, Input, Segmented } from 'antd';
 import { useEffect, useState } from 'react';
 import { Navigate, useLocation } from 'react-router';
+import { AppearanceControl } from '@/appearance/AppearanceControl';
 import { Brand } from '@/components/Shared';
 import { isVisiblePage, navigation, visibleNavigation } from '@/router/navigation';
 import { isMock } from '@/services/client';
@@ -32,6 +33,9 @@ export default function Login() {
   }
   return (
     <main className={styles.page}>
+      <div className={styles.palette}>
+        <AppearanceControl />
+      </div>
       <section className={styles.card}>
         <div className={styles.art} aria-hidden="true">
           <div className={styles.grid} />
@@ -48,8 +52,8 @@ export default function Login() {
             <title>项目趋势</title>
             <defs>
               <linearGradient id="wave" x2="0" y2="1">
-                <stop stopColor="#acfbef" stopOpacity=".42" />
-                <stop offset="1" stopColor="#6686ff" stopOpacity="0" />
+                <stop stopColor="var(--primary-border)" stopOpacity=".42" />
+                <stop offset="1" stopColor="var(--primary)" stopOpacity="0" />
               </linearGradient>
             </defs>
             <path
@@ -59,18 +63,18 @@ export default function Login() {
             <path
               d="M0 195 C80 195 113 98 198 133 S302 202 390 98 S477 78 540 31"
               fill="none"
-              stroke="#adfff6"
+              stroke="var(--primary-border)"
               strokeWidth="3"
             />
             <path
               d="M0 204 Q80 134 195 194 T393 162 T540 104"
               fill="none"
-              stroke="#dae3ff"
+              stroke="#fff"
               strokeOpacity=".55"
               strokeWidth="2"
             />
-            <circle cx="390" cy="98" r="14" fill="#b6faef" fillOpacity=".3" />
-            <circle cx="390" cy="98" r="6" fill="#e0fff9" />
+            <circle cx="390" cy="98" r="14" fill="var(--primary-border)" fillOpacity=".3" />
+            <circle cx="390" cy="98" r="6" fill="#fff" />
           </svg>
         </div>
         <div className={styles.form}>

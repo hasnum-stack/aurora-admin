@@ -8,6 +8,7 @@ import {
   type RouteObject,
   useLocation,
 } from 'react-router';
+import { AppearanceProvider } from '@/appearance/AppearanceProvider';
 import { Loading } from '@/components/Shared';
 import { getSession } from '@/galaxy/login/service';
 import WorkspaceLayout from '@/layouts';
@@ -81,7 +82,9 @@ function RequireSession() {
       />
     );
   return user ? (
-    <WorkspaceLayout key={user.id} />
+    <AppearanceProvider owner={user.id}>
+      <WorkspaceLayout />
+    </AppearanceProvider>
   ) : (
     <Navigate to="/login" state={{ from: pathname + search }} replace />
   );
@@ -148,9 +151,11 @@ export const router = createHashRouter([
       {
         path: 'login',
         element: (
-          <Suspense fallback={<Loading />}>
-            <Login />
-          </Suspense>
+          <AppearanceProvider owner={null}>
+            <Suspense fallback={<Loading />}>
+              <Login />
+            </Suspense>
+          </AppearanceProvider>
         ),
       },
       {

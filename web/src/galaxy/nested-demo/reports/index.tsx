@@ -1,5 +1,5 @@
 import { ArrowRightOutlined } from '@ant-design/icons';
-import { Button, Empty, Progress, Space } from 'antd';
+import { Button, Empty, Progress, Space, theme } from 'antd';
 import { useNavigate } from 'react-router';
 import { LoadError, Loading, PageHeader, Panel } from '@/components/Shared';
 import { departmentPath } from '@/galaxy/org/shared';
@@ -7,6 +7,7 @@ import { useWorkspaceData } from '@/hooks/useWorkspaceData';
 
 export default function Report({ mode }: { mode: 'delivery' | 'capacity' }) {
   const navigate = useNavigate();
+  const { token } = theme.useToken();
   const { projects, departments, error, loading, retry } = useWorkspaceData();
   if (error) return <LoadError error={error} retry={retry} />;
   if (loading) return <Loading />;
@@ -50,7 +51,10 @@ export default function Report({ mode }: { mode: 'delivery' | 'capacity' }) {
                   <strong>{t.team}</strong>
                   <span style={{ color: 'var(--muted)' }}>{t.count} 个项目</span>
                 </Space>
-                <Progress percent={t.percent} strokeColor={delivery ? '#416bfa' : '#37b497'} />
+                <Progress
+                  percent={t.percent}
+                  strokeColor={delivery ? token.colorPrimary : '#37b497'}
+                />
               </div>
             ))}
           </Space>

@@ -5,7 +5,8 @@
   --ink: #182942;
   --muted: #687991;
   --border: #e6ebf4;
-  --blue: #3e63ec;
+  --primary: #3e63ec;
+  --surface-base: #f5f7fb;
   --gutter: clamp(14px, 2.2vw, 36px);
   --gap: 18px;
   --panel-padding: 20px;
@@ -13,7 +14,7 @@
 body {
   margin: 0;
   min-width: 320px;
-  background: #f5f7fb;
+  background: var(--surface-base);
   color: var(--ink);
 }
 body,
@@ -28,7 +29,7 @@ button {
 }
 button:focus-visible,
 a:focus-visible {
-  outline: 2px solid var(--blue);
+  outline: 2px solid var(--primary);
   outline-offset: 4px;
 }
 button:disabled {
@@ -45,4 +46,22 @@ p {
     --gap: 12px;
     --panel-padding: 14px;
   }
+}
+
+.appearance-shell {
+  position: relative;
+  isolation: isolate;
+  min-height: 100dvh;
+  color: var(--ink);
+  background-color: var(--surface-base);
+}
+.appearance-backdrop {
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  background-image: var(--background-photo);
+  background-size: cover;
+  background-position: center;
+  opacity: var(--background-opacity);
 }

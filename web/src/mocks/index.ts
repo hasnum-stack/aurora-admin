@@ -1,4 +1,6 @@
 import dayjs from 'dayjs';
+import { cacheAppearance, readCachedAppearance } from '@/appearance/cache';
+import { type Appearance, defaultAppearance, parseAppearance } from '@/appearance/model';
 import type { Project, ProjectInput } from '@/galaxy/list/types';
 import { can, useWorkspace } from '@/stores/workspace';
 import type { Transport } from '@/utils/request';
@@ -6,6 +8,7 @@ import { activity, initialProjects, people } from './data';
 import { mockDepartments, mockPermissions, mockPrincipal, mockRoles, mockUsers } from './org';
 
 const storageKey = 'aurora-projects-v1';
+const appearances = new Map<number, Appearance>();
 function load(): Project[] {
   try {
     const saved = localStorage.getItem(storageKey);
@@ -61,6 +64,21 @@ export const mockFetch: Transport = async (req) => {
   if (path === 'logout' && method === 'POST') return noContent();
   const user = useWorkspace.getState().user;
   if (!user) return error('请先登录', 401);
+  if (path === 'appearance') {
+    if (method === 'GET')
+      return Response.json(
+        readCachedAppearance('mock', user.id) ?? appearances.get(user.id) ?? defaultAppearance,
+      );
+    if (method === 'PUT') {
+      const value = parseAppearance(await req.json().catch(() => null));
+      if (!value) return error('预设背景或浓度无效', 400);
+      req.signal.throwIfAborted();
+      if (useWorkspace.getState().user?.id !== user.id) return error('用户已切换', 401);
+      appearances.set(user.id, value);
+      cacheAppearance('mock', user.id, value);
+      return Response.json(value);
+    }
+  }
   if (method === 'GET') {
     if (path === 'session') return Response.json(user);
     if (path === 'departments' && can(user, 'departments.read'))

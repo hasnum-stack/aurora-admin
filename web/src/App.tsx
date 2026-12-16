@@ -1,15 +1,16 @@
-import { App as AntApp, ConfigProvider } from 'antd';
+import { ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import { RouterProvider } from 'react-router';
+import { defaultAppearance } from './appearance/model';
 import { router } from './router';
-import { theme } from './styles/theme';
+import { createTheme } from './styles/theme';
+
+const defaultTheme = createTheme(defaultAppearance.theme.colorPrimary);
 
 export default function App() {
   return (
-    <ConfigProvider locale={zhCN} theme={theme}>
-      <AntApp>
-        <RouterProvider router={router} />
-      </AntApp>
+    <ConfigProvider locale={zhCN} theme={defaultTheme}>
+      <RouterProvider router={router} />
     </ConfigProvider>
   );
 }
