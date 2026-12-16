@@ -1,29 +1,155 @@
-from pathlib import Path
+"""Exercise the production app at a GitHub Pages-like subpath, or at AURORA_ENTRY."""
+from contextlib import contextmanager
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import os
-from playwright.sync_api import sync_playwright
-root = Path.cwd()
-with sync_playwright() as p:
+from pathlib import Path
+import re
+from threading import Thread
+
+from playwright.sync_api import expect, sync_playwright
+
+root = Path(__file__).resolve().parents[1]
+artifacts = root / 'artifacts'
+artifacts.mkdir(exist_ok=True)
+
+
+@contextmanager
+def entry_url():
+    entry = os.getenv('AURORA_ENTRY')
+    if entry:
+        yield (root / entry).as_uri()
+        return
+    # Serve only the built site, mounted one level below the domain root.
+    class Handler(SimpleHTTPRequestHandler):
+        def do_GET(self):
+            if not self.path.startswith('/aurora-admin/'):
+                self.send_error(404)
+                return
+            self.path = self.path.removeprefix('/aurora-admin')
+            super().do_GET()
+
+        def log_message(self, *_):
+            pass
+
+    with ThreadingHTTPServer(('127.0.0.1', 0), partial(Handler, directory=root / 'dist')) as server:
+        Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            yield f'http://127.0.0.1:{server.server_port}/aurora-admin/'
+        finally:
+            server.shutdown()
+
+
+with entry_url() as url, sync_playwright() as p:
     browser = p.chromium.launch(executable_path=os.getenv('CHROMIUM_EXECUTABLE') or None, headless=True)
-    page = browser.new_page(viewport={'width':1440,'height':1000},device_scale_factor=1)
+    page = browser.new_page(viewport={'width': 1440,'height': 1000}, locale='zh-CN')
+    page.set_default_timeout(6000)
     errors = []
-    page.on('pageerror',lambda e: errors.append(str(e)))
-    page.goto((root/os.getenv('AURORA_ENTRY','dist/index.html')).as_uri())
-    page.get_by_role('heading',name='运营概览').wait_for(timeout=15000)
-    page.screenshot(path=str(root/'dashboard.png'),full_page=True)
-    page.get_by_text('项目管理',exact=True).first.click()
-    page.get_by_role('heading', name='项目管理').wait_for()
-    page.get_by_placeholder('搜索项目名称、编号...').fill('智能客服')
-    assert page.get_by_text('智能客服工作台',exact=True).count()==1
-    assert page.get_by_text('企业运营平台升级',exact=True).count()==0
-    page.get_by_placeholder('搜索项目名称、编号...').clear()
-    page.screenshot(path=str(root/'projects.png'),full_page=True)
-    page.get_by_role('button',name='新建项目').first.click()
-    page.get_by_placeholder('输入项目名称').fill('自动化测试项目')
-    page.get_by_role('button',name='创建项目').click()
-    page.get_by_text('自动化测试项目',exact=True).wait_for()
-    page.reload()
-    page.get_by_text('项目管理',exact=True).first.click()
-    page.get_by_text('自动化测试项目',exact=True).wait_for()
-    assert not errors, errors
-    print('PASS: dashboard, project table, search, create, reload persistence; page errors=0')
-    browser.close()
+    page.on('pageerror', lambda e: errors.append(str(e)))
+
+    def button(name):
+        return page.get_by_role('button', name=re.compile(name))
+
+    def heading(name):
+        expect(page.get_by_role('heading', name=name, exact=True)).to_be_visible()
+
+    def menu(name):
+        page.get_by_role('navigation',name='主菜单').get_by_text(name, exact=True).click()
+
+    def snap(name):
+        page.screenshot(path=artifacts / f'{name}.png', full_page=True, animations='disabled')
+
+    try:
+        page.goto(url)
+        heading('登录工作空间')
+        snap('login')
+        button('进入演示').click()
+        heading('运营概览')
+        expect(page.get_by_text('智能客服工作台', exact=True)).to_be_visible()
+        chart = page.get_by_label('新增和完成任务趋势')
+        old = chart.text_content()
+        page.get_by_text('近 30 天',exact=True).click()
+        expect(chart).not_to_have_text(old)
+        page.get_by_text('近 7 天',exact=True).click()
+        snap('dashboard')
+        menu('项目管理')
+        heading('项目管理')
+        search = page.get_by_placeholder('搜索项目名称、编号...')
+        search.fill('智能客服')
+        expect(page.get_by_text('智能客服工作台',exact=True)).to_be_visible()
+        expect(page.get_by_text('企业运营平台升级',exact=True)).to_have_count(0)
+        with page.expect_download() as download:
+            button('导出 CSV').click()
+        csv = download.value.path().read_text(encoding='utf-8-sig')
+        assert '智能客服工作台' in csv and '企业运营平台升级' not in csv
+        search.clear()
+        expect(page.get_by_text('企业运营平台升级',exact=True)).to_be_visible()
+        snap('projects')
+        page.get_by_title('2',exact=True).click()
+        expect(page.get_by_text('权限中心重构',exact=True)).to_be_visible()
+        search.fill('不存在的项目')
+        button('新建项目').click()
+        page.get_by_placeholder('输入项目名称').fill('自动化测试项目')
+        button('创建项目').click()
+        created = page.get_by_text('自动化测试项目',exact=True)
+        expect(created).to_be_visible()
+        page.reload()
+        expect(created).to_be_visible()
+        page.get_by_role('row').filter(has_text='自动化测试项目').get_by_role('button',name=re.compile('编\\s*辑')).click()
+        page.get_by_placeholder('输入项目名称').fill('测试项目二')
+        button('保存修改').click()
+        page.get_by_text('测试项目二',exact=True).click()
+        expect(page.get_by_text('项目详情',exact=True)).to_be_visible()
+        page.keyboard.press('Escape')
+        button('更多操作 测试项目二').click()
+        page.get_by_text('删除',exact=True).click()
+        page.get_by_role('dialog').get_by_role('button',name=re.compile('删\\s*除')).click()
+        expect(page.get_by_text('测试项目二',exact=True)).to_have_count(0)
+        menu('多级路由')
+        menu('项目报表')
+        menu('交付进度')
+        heading('交付进度')
+        expect(page).to_have_url(url+'#/demo/reports/delivery')
+        page.reload()
+        heading('交付进度')
+        expect(page.locator('header')).to_contain_text('项目报表')
+        snap('nested')
+        button('查看团队分布').click()
+        heading('团队分布')
+        menu('团队成员')
+        heading('团队成员')
+        menu('动态记录')
+        heading('动态记录')
+        menu('系统设置')
+        heading('系统设置')
+        page.get_by_label('工作空间名称').fill('云端测试')
+        button('保存设置').click()
+        expect(page.get_by_text('云端测试',exact=True)).to_be_visible()
+        button('个人菜单').click()
+        page.get_by_text('退出登录',exact=True).click()
+        heading('登录工作空间')
+        page.goto(url+'#/settings')
+        expect(page).to_have_url(url+'#/login')
+        page.get_by_text('只读访客',exact=True).click()
+        button('进入演示').click()
+        expect(page.get_by_text('没有访问权限',exact=True)).to_be_visible()
+        menu('项目管理')
+        heading('项目管理')
+        expect(button('新建项目')).to_have_count(0)
+        expect(page.get_by_text('企业运营平台升级',exact=True)).to_be_visible()
+        page.set_viewport_size({'width':390,'height':844})
+        button('打开菜单').click()
+        menu('运营概览')
+        heading('运营概览')
+        expect(chart).to_be_visible()
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        expect(page.get_by_text('偏好已保存',exact=True)).to_have_count(0)
+        snap('mobile')
+        assert not errors, errors
+        print('PASS: login, charts, filters, CSV, pagination, CRUD, persistence, deep route reload, settings, visitor guard, mobile; no page errors')
+    except Exception:
+        print(page.url, page.locator('body').inner_text()[:1000], errors)
+        snap('failure')
+        raise
+    finally:
+        browser.close()

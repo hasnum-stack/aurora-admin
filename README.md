@@ -1,40 +1,88 @@
 # AURORA Admin
-一个 React 18 + Rsbuild 2 + TypeScript + Ant Design 5 的企业后台模板。数据均为前端模拟，不连接真实业务系统。
-## 从源码运行
-先安装并完成 [mise](https://mise.jdx.dev/getting-started.html) 的 Shell Activation。本仓库通过 `mise.toml` 管理 Node.js 24 与 pnpm 12 大版本，本地开发和 GitHub Actions 共用，无须单独安装。
+
+基于 React 19、TypeScript、Ant Design 6 和 Rsbuild 的单页后台模板，使用 React Router 7、ahooks、Zustand 和 Biome。面向现代浏览器。
+
+[在线预览](https://hasnum-stack.github.io/aurora-admin/) · [项目列表](https://hasnum-stack.github.io/aurora-admin/#/list) · [多级路由示例](https://hasnum-stack.github.io/aurora-admin/#/demo/reports/delivery)
+
+## 启动
+
+安装并[激活 mise](https://mise.jdx.dev/getting-started.html)，进入项目后直接运行：
+
 ```sh
 mise install
 pnpm install --frozen-lockfile
 pnpm dev
 ```
-进入项目目录后，mise 会自动切换到对应的工具版本。默认访问 http://localhost:4173。
-```sh
-pnpm typecheck
-pnpm build
-pnpm preview
+
+默认地址为 http://localhost:4173。首次打开时，选择「管理员」或「只读访客」并点击「进入演示」。不需要真实账号或密码。登录后自动返回最初访问的页面。
+
+- `mise.toml` 只指定 Node.js 24 和 pnpm 12 大版本；具体依赖由 `pnpm-lock.yaml` 锁定。
+- `pnpm lint` / `pnpm format`：检查代码或应用 Biome 格式化与安全修复。
+- `pnpm test` / `pnpm typecheck`：请求库单元测试和 TypeScript 类型检查。
+- `pnpm build` / `pnpm preview`：构建并预览生产包。
+- `pnpm offline`：生成可直接打开的 `dist-offline/index.html`。离线构建单独内联脚本和样式，不影响常规构建的路由懒加载。旧的 `python3 scripts/export-preview.py` 命令也可生成根目录的 `aurora-preview.html`。
+
+## 功能与目录
+
+```text
+build-config/             Rsbuild 配置与离线构建选项
+src/
+  main.tsx                React 入口
+  App.tsx                 ConfigProvider、Ant Design App、RouterProvider
+  galaxy/                 业务页面，按模块组织
+    dashboard/            指标卡、7/30 天任务趋势、状态分布、近期项目
+    list/                 搜索、筛选、分页、增删改查、CSV 导出
+      components/         项目表格、编辑器
+      service.ts          项目接口
+      types.ts            业务模型
+    nested-demo/reports/  多级菜单 → 项目报表 → 交付进度 / 团队分布
+    login/                模拟身份切换
+    team/                 成员搜索
+    activity/             模拟动态
+    settings/             工作空间偏好与示例重置
+  router/                 路由、权限、菜单与面包屑
+  layouts/                管理端主布局、响应式导航
+  components/             跨页面通用组件
+  hooks/                  通用数据加载逻辑
+  utils/request.ts        统一 Fetch 请求库
+  services/client.ts      选择 API 地址和传输方式
+  mocks/                  本地 Request → Response 模拟接口
+  stores/                 会话与偏好
+  styles/                 基础样式、antd 主题
+tests/                    单元测试
+scripts/                  浏览器冒烟测试、离线导出
 ```
-- 运营概览：统计卡片、项目趋势（切换 7/30 天）、状态分布、近期项目表。
-- 项目管理：搜索、状态和部门筛选、分页、项目新增 / 编辑 / 删除、详情抽屉、CSV 导出。项目写入本地 localStorage，可在设置页重置。
-- 团队成员、动态记录（模拟列表）、系统设置（会话级保存反馈）。
-- Ant Design ConfigProvider 统一颜色、圆角、字体与组件配置；CSS 仅控制应用自身布局。支持桌面与窄屏预览。
-- 技术栈不包含后端、登录或真实权限系统。统计卡片数量来自本地示例项目，增长百分比为模拟指标。
 
-## 免安装预览
-可直接访问 [在线预览](https://hasnum-stack.github.io/aurora-admin/)。如需离线体验，先执行下方生成预览命令，再打开 `aurora-preview.html`。所有数据均为演示数据，本地修改不会发送到网络。
+新建模块时，在 `src/galaxy/<模块名>/` 内维护页面、`service.ts`、类型与 CSS Modules；在 `src/router/navigation.tsx` 注册懒加载页面，菜单与面包屑使用同一份路由信息。优先通过组件 props、语义化样式和主题 Token 控制 antd 表现。
 
-## 生成和验证预览
+## 接口与数据边界
+
+业务页面通过 `service.ts` 调用统一客户端。请求库支持查询参数、请求头、JSON、HTTP 错误、主动取消和超时（默认 15 秒）。
+
+```ts
+import { request } from '@/services/client';
+import type { Project } from './types';
+
+export function searchProjects(q: string, signal?: AbortSignal) {
+  return request<Project[]>('projects', { query: { q }, signal });
+}
+```
+
+默认不发送业务网络请求。项目数据保存在当前浏览器的 localStorage，管理员可从「系统设置」重置；登录身份和偏好保存在 sessionStorage。指标与报表根据示例项目计算，历史任务趋势和动态为演示数据。
+
+要接入后端，在本地 `.env.local` 配置 `PUBLIC_API_BASE=/api` 或绝对 API 地址，重启开发服务。此时客户端改用浏览器 Fetch，并要求后端实现对应的 API 协议。以 `PUBLIC_` 开头的变量会进入浏览器，不能放密钥。演示身份选择和前端路由守卫不提供真实安全保障，上线前必须接入正式的认证和服务端鉴权。
+
+## 验证与部署
+
+可选的浏览器回归检查：
+
 ```sh
 pnpm build
-python3 scripts/export-preview.py
-# 可选：安装 Python playwright 与 Chromium 后执行浏览器冒烟测试
 python3 -m pip install playwright
 python3 -m playwright install chromium
 python3 scripts/smoke.py
 ```
-已验证：类型检查、Rsbuild 生产构建、浏览器渲染、项目搜索、新建项目、本地数据刷新保留；浏览器未出现页面运行错误。
 
-## GitHub Pages
-仓库 Settings → Pages → Build and deployment → Source 选择 GitHub Actions。推送到 main 或在 Actions 手动运行 Build and deploy Pages 即可部署。
-启用后预览地址：https://hasnum-stack.github.io/aurora-admin/
+脚本在临时本地端口模拟 GitHub Pages 子路径，覆盖登录、列表、路由刷新、权限和窄屏导航，截图写入 `artifacts/`。
 
-首轮 Pages 发布：先启用 GitHub Actions 发布源，再提交变更触发构建，或在 Actions 页手动运行工作流。
+GitHub Pages 的发布源选择 GitHub Actions。推送到 `main` 会执行依赖安装、Biome 检查、单测、类型检查、生产构建和发布。路由使用 Hash 模式，静态资源采用相对路径，不需要服务器重写规则。

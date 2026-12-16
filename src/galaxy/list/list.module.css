@@ -1,0 +1,59 @@
+.filters {
+  display: grid;
+  grid-template-columns: minmax(200px, 300px) 135px 145px max-content;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.projectName {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  text-align: left;
+  line-height: 1.5;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+}
+.projectName b {
+  display: block;
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 13px;
+  max-width: 170px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.projectName:hover b {
+  color: var(--blue);
+}
+.projectName small {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 2px;
+  letter-spacing: 0.3px;
+}
+.editForm {
+  margin-top: 24px;
+}
+.formGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 16px;
+}
+@media (max-width: 760px) {
+  .filters {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .filters > :first-child {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 470px) {
+  .formGrid {
+    grid-template-columns: 1fr;
+  }
+}

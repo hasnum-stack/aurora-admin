@@ -1,0 +1,108 @@
+import {
+  ArrowRightOutlined,
+  EyeOutlined,
+  LockOutlined,
+  SafetyCertificateOutlined,
+} from '@ant-design/icons';
+import { useRequest } from 'ahooks';
+import { Alert, Button, Segmented } from 'antd';
+import { useEffect, useState } from 'react';
+import { Navigate, useLocation } from 'react-router';
+import { Brand } from '@/components/Shared';
+import { isMock } from '@/services/client';
+import { type Role, useWorkspace } from '@/stores/workspace';
+import styles from './login.module.css';
+import { login } from './service';
+
+export default function Login() {
+  const { user, setUser } = useWorkspace();
+  const [role, setRole] = useState<Role>('admin');
+  const { state } = useLocation();
+  const from =
+    typeof state?.from === 'string' && /^\/(?!\/)/.test(state.from) ? state.from : '/dashboard';
+  const { run, loading, error } = useRequest(login, { manual: true, onSuccess: setUser });
+  useEffect(() => {
+    document.title = '登录 · AURORA';
+  }, []);
+  if (user) return <Navigate to={from} replace />;
+  return (
+    <main className={styles.page}>
+      <section className={styles.card}>
+        <div className={styles.art} aria-hidden="true">
+          <div className={styles.grid} />
+          <div className={styles.copy}>
+            <span>01 / WORKSPACE</span>
+            <strong>
+              让进展
+              <br />
+              一目了然。
+            </strong>
+            <p>从项目全景，到每一次交付。</p>
+          </div>
+          <svg viewBox="0 0 540 270" preserveAspectRatio="none">
+            <title>项目趋势</title>
+            <defs>
+              <linearGradient id="wave" x2="0" y2="1">
+                <stop stopColor="#acfbef" stopOpacity=".42" />
+                <stop offset="1" stopColor="#6686ff" stopOpacity="0" />
+              </linearGradient>
+            </defs>
+            <path
+              d="M0 195 C80 195 113 98 198 133 S302 202 390 98 S477 78 540 31 V270 H0Z"
+              fill="url(#wave)"
+            />
+            <path
+              d="M0 195 C80 195 113 98 198 133 S302 202 390 98 S477 78 540 31"
+              fill="none"
+              stroke="#adfff6"
+              strokeWidth="3"
+            />
+            <path
+              d="M0 204 Q80 134 195 194 T393 162 T540 104"
+              fill="none"
+              stroke="#dae3ff"
+              strokeOpacity=".55"
+              strokeWidth="2"
+            />
+            <circle cx="390" cy="98" r="14" fill="#b6faef" fillOpacity=".3" />
+            <circle cx="390" cy="98" r="6" fill="#e0fff9" />
+          </svg>
+        </div>
+        <div className={styles.form}>
+          <Brand />
+          <h1>登录工作空间</h1>
+          <p>选择演示身份，无需账号或密码。</p>
+          <Segmented<Role>
+            block
+            size="large"
+            disabled={loading}
+            value={role}
+            onChange={setRole}
+            options={[
+              { label: '管理员', value: 'admin', icon: <SafetyCertificateOutlined /> },
+              { label: '只读访客', value: 'viewer', icon: <EyeOutlined /> },
+            ]}
+          />
+          <Button
+            block
+            type="primary"
+            size="large"
+            loading={loading}
+            icon={<ArrowRightOutlined />}
+            iconPlacement="end"
+            onClick={() => run(role)}
+          >
+            进入演示
+          </Button>
+          {error && <Alert type="error" title={error.message} />}
+          <small>
+            <LockOutlined />{' '}
+            {isMock
+              ? '模拟登录 · 演示数据仅保存在本机浏览器'
+              : '演示登录 · 数据由已配置的 API 提供'}
+          </small>
+        </div>
+      </section>
+    </main>
+  );
+}

@@ -1,0 +1,48 @@
+* {
+  box-sizing: border-box;
+}
+:root {
+  --ink: #182942;
+  --muted: #687991;
+  --border: #e6ebf4;
+  --blue: #3e63ec;
+  --gutter: clamp(14px, 2.2vw, 36px);
+  --gap: 18px;
+  --panel-padding: 20px;
+}
+body {
+  margin: 0;
+  min-width: 320px;
+  background: #f5f7fb;
+  color: var(--ink);
+}
+body,
+button,
+input {
+  font-family:
+    Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei",
+    sans-serif;
+}
+button {
+  cursor: pointer;
+}
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 4px;
+}
+button:disabled {
+  cursor: not-allowed;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+@media (max-width: 700px) {
+  :root {
+    --gap: 12px;
+    --panel-padding: 14px;
+  }
+}

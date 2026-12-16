@@ -1,0 +1,99 @@
+.page {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: radial-gradient(ellipse at 23% 78%, #dce6ff, transparent 55%), #f2f6ff;
+}
+.card {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: min(960px, 100%);
+  overflow: hidden;
+  border-radius: 24px;
+  background: white;
+  box-shadow: 0 22px 80px #314d8d1f;
+}
+.art {
+  min-height: 520px;
+  position: relative;
+  overflow: hidden;
+  color: white;
+  background:
+    radial-gradient(ellipse at 96% 24%, #7196ff, transparent 60%),
+    linear-gradient(140deg, #1b3488, #416cf3 66%, #759aff);
+}
+.grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(#ffffff10 1px, transparent 1px),
+    linear-gradient(90deg, #ffffff10 1px, transparent 1px);
+  background-size: 42px 42px;
+}
+.copy {
+  position: relative;
+  padding: 62px 11%;
+  z-index: 1;
+}
+.copy span {
+  font-size: 11px;
+  letter-spacing: 3px;
+  color: #dcf0ff;
+}
+.copy strong {
+  display: block;
+  margin: 42px 0 18px;
+  font-size: clamp(38px, 4vw, 54px);
+  line-height: 1.27;
+  letter-spacing: -1px;
+}
+.copy p {
+  font-size: 15px;
+  color: #e1ecff;
+  letter-spacing: 1px;
+}
+.art svg {
+  width: 100%;
+  position: absolute;
+  inset: auto 0 0;
+  height: 43%;
+}
+.form {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 20px;
+  padding: 46px 13%;
+}
+.form h1 {
+  margin-top: 30px;
+  font-size: 27px;
+  line-height: 1.35;
+}
+.form p {
+  margin: -10px 0 8px;
+  color: var(--muted);
+}
+.form small {
+  font-size: 12px;
+  line-height: 1.7;
+  text-align: center;
+  color: var(--muted);
+  margin-top: 8px;
+}
+@media (max-width: 780px) {
+  .art {
+    display: none;
+  }
+  .card {
+    grid-template-columns: 1fr;
+    max-width: 450px;
+  }
+  .form {
+    padding: 42px 25px;
+  }
+  .page {
+    padding: 14px;
+  }
+}

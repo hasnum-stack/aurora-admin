@@ -1,0 +1,103 @@
+import { CloudDownloadOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
+import { Button, Input, type InputRef, Select, Space } from 'antd';
+import { useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router';
+import { LoadError, PageHeader, Panel } from '@/components/Shared';
+import { useWorkspaceData } from '@/hooks/useWorkspaceData';
+import { ProjectEditor } from './components/ProjectEditor';
+import ProjectTable from './components/ProjectTable';
+import { exportProjects } from './export';
+import styles from './list.module.css';
+import { type ProjectQuery, statuses } from './types';
+
+export default function ProjectList() {
+  const [filters, setFilters] = useState<ProjectQuery>({});
+  const [page, setPage] = useState(1);
+  const { projects, members, error, loading, refresh, retry } = useWorkspaceData(filters);
+  const search = useRef<InputRef>(null);
+  const location = useLocation();
+  useEffect(() => {
+    if (new URLSearchParams(location.search).get('focus') === 'search') search.current?.focus();
+  }, [location]);
+  function update(patch: ProjectQuery) {
+    setFilters({ ...filters, ...patch });
+    setPage(1);
+  }
+  function reset() {
+    setPage(1);
+    setFilters({});
+  }
+  return (
+    <>
+      <PageHeader title="项目管理" subtitle="管理项目、跟踪进度与交付日期。">
+        <ProjectEditor
+          members={members}
+          onSaved={() => {
+            // Resetting any active filter already refreshes the query.
+            reset();
+            if (Object.values(filters).every((value) => value === undefined)) refresh();
+          }}
+        />
+      </PageHeader>
+      <Panel
+        title="项目列表"
+        extra={
+          <Button
+            icon={<CloudDownloadOutlined />}
+            disabled={loading || !!error || !projects.length}
+            onClick={() => exportProjects(projects)}
+          >
+            导出 CSV
+          </Button>
+        }
+      >
+        <div className={styles.filters}>
+          <Input
+            ref={search}
+            allowClear
+            prefix={<SearchOutlined style={{ color: '#8493ad' }} />}
+            placeholder="搜索项目名称、编号..."
+            value={filters.q ?? ''}
+            onChange={(e) => update({ q: e.target.value })}
+          />
+          <Select
+            aria-label="项目状态"
+            placeholder="全部状态"
+            allowClear
+            value={filters.status}
+            options={statuses.map((value) => ({ value, label: value }))}
+            onChange={(status) => update({ status })}
+          />
+          <Select
+            aria-label="所属部门"
+            placeholder="全部部门"
+            allowClear
+            value={filters.team}
+            options={[...new Set(members.map((p) => p.team))].map((value) => ({
+              value,
+              label: value,
+            }))}
+            onChange={(team) => update({ team })}
+          />
+          <Space>
+            <Button icon={<ReloadOutlined />} onClick={reset}>
+              重置
+            </Button>
+          </Space>
+        </div>
+        {error ? (
+          <LoadError error={error} retry={retry} />
+        ) : (
+          <ProjectTable
+            projects={projects}
+            members={members}
+            loading={loading}
+            refresh={refresh}
+            page={page}
+            onPageChange={setPage}
+          />
+        )}
+      </Panel>
+    </>
+  );
+}

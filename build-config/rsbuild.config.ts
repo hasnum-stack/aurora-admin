@@ -3,7 +3,11 @@ import { pluginReact } from '@rsbuild/plugin-react';
 
 export default defineConfig({
   plugins: [pluginReact()],
-  html: { title: 'AURORA | 运营管理平台' },
+  source: { entry: { index: './src/main.tsx' } },
+  html: {
+    title: 'AURORA | 运营管理平台',
+    tags: [{ tag: 'meta', attrs: { name: 'theme-color', content: '#f4f7fc' } }],
+  },
   server: { port: 4173 },
   output: { assetPrefix: './' },
 });
