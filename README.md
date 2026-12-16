@@ -1,13 +1,13 @@
 # AURORA Admin
 一个 React 18 + Rsbuild 2 + TypeScript + Ant Design 5 的企业后台模板。数据均为前端模拟，不连接真实业务系统。
 ## 从源码运行
-先安装并配置 [mise](https://mise.jdx.dev/getting-started.html)。本仓库的 `mise.toml` 统一了 Node.js 与 pnpm 版本，本地开发和 GitHub Actions 共用，无须单独安装。
+先安装并完成 [mise](https://mise.jdx.dev/getting-started.html) 的 Shell Activation。本仓库通过 `mise.toml` 管理 Node.js 24 与 pnpm 12 大版本，本地开发和 GitHub Actions 共用，无须单独安装。
 ```sh
 mise install
-mise exec -- pnpm install --frozen-lockfile
-mise exec -- pnpm dev
+pnpm install --frozen-lockfile
+pnpm dev
 ```
-若已启用 `mise activate`，也可以直接运行 `pnpm`。默认访问 http://localhost:4173。
+进入项目目录后，mise 会自动切换到对应的工具版本。默认访问 http://localhost:4173。
 ```sh
 pnpm typecheck
 pnpm build

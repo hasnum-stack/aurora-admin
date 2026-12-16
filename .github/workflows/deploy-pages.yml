@@ -22,11 +22,11 @@ jobs:
       - uses: jdx/mise-action@v5.0.0
       - name: Verify tool versions
         run: |
-          mise exec -- node --version
-          mise exec -- pnpm --version
-      - run: mise exec -- pnpm install --frozen-lockfile
-      - run: mise exec -- pnpm typecheck
-      - run: mise exec -- pnpm build
+          node --version
+          pnpm --version
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm build
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
