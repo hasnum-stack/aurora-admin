@@ -43,25 +43,16 @@
   font-size: 12px;
   overflow-wrap: anywhere;
 }
-.appIcon,
-.fieldIcon {
+.appIcon {
   display: inline-grid;
   place-items: center;
   flex: none;
   color: var(--primary);
   background: var(--primary-soft);
-}
-.appIcon {
   border-radius: 12px;
   width: 46px;
   height: 46px;
   font-size: 22px;
-}
-.fieldIcon {
-  border-radius: 8px;
-  width: 34px;
-  height: 34px;
-  font-size: 16px;
 }
 .designSummary {
   margin-bottom: var(--gap);
@@ -88,43 +79,60 @@
 }
 .canvasRow {
   display: flex;
-  align-items: center;
-  padding: 5px 8px;
+  flex-direction: column;
+  min-width: 0;
+  padding: 4px 10px 10px;
   border: 1px solid var(--border);
   border-radius: 9px;
+  background: var(--surface, #fff);
 }
 .canvasRow[data-active="true"] {
-  border-color: var(--primary-border);
+  border-color: var(--primary);
   background: var(--primary-soft);
 }
-.canvasSelect {
+.canvasToolbar {
+  order: -1;
   display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 4px;
-  text-align: start;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  flex: 1;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: flex-end;
+  min-height: 24px;
+}
+.canvasActions {
+  min-width: 0;
+  justify-content: flex-end;
+}
+@media (hover: hover) {
+  .canvasToolbar {
+    opacity: 0;
+  }
+  .canvasRow:hover > .canvasToolbar,
+  .canvasRow:focus-within > .canvasToolbar,
+  .canvasRow[data-active="true"] > .canvasToolbar {
+    opacity: 1;
+  }
+}
+.canvasPreview {
+  position: relative;
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.canvasControl {
-  flex: 0 1 195px;
-  min-width: 0;
-  margin-inline: 5px 10px;
+.canvasPreview .canvasItem {
+  margin-block-end: 0;
 }
-.canvasControl > * {
+.canvasSelect {
+  position: absolute;
+  inset: 0;
   width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
 }
-.canvasSelect small {
-  display: block;
-  margin-top: 2px;
-  color: var(--muted);
-}
-.required {
-  color: #ca4050;
+.canvasSelect:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 .addLeaf {
   border-top: 1px solid var(--border);
@@ -159,10 +167,6 @@
   }
 }
 @media (max-width: 680px) {
-  .canvasControl {
-    display: none;
-  }
-
   .designGrid,
   .propertyStack,
   .menuGrid {
@@ -261,7 +265,6 @@
   min-width: 0;
   padding: 8px 4px;
   align-content: start;
-  container-type: inline-size;
 }
 
 .layoutZone[data-zone-kind="root"] {
@@ -379,21 +382,6 @@
   font-weight: 600;
 }
 
-@container (max-width: 310px) {
-  .canvasControl {
-    display: none;
-  }
-}
-
-@container (max-width: 170px) {
-  .canvasRow .fieldIcon {
-    display: none;
-  }
-  .canvasRow {
-    flex-wrap: wrap;
-  }
-}
-
 .renderedLayout {
   margin-block-end: 12px;
 }
@@ -409,6 +397,7 @@
 }
 
 @media (max-width: 680px) {
+  .layoutColumns,
   .renderedColumns {
     grid-template-columns: minmax(0, 1fr);
   }

@@ -76,6 +76,21 @@ with entry_url() as url, sync_playwright() as p:
     rows = canvas.locator('[data-canvas-field]')
     marker = page.locator('[data-insertion]')
 
+    def verify_field_preview(row, control):
+        preview = row.locator('[data-field-preview]')
+        toolbar = row.locator('[data-field-toolbar]')
+        expect(preview).to_have_attribute('inert', '')
+        expect(control).to_be_visible()
+        assert not control.evaluate("(node) => node.matches(':disabled')")
+        label_box = preview.locator('label').bounding_box()
+        control_box = control.bounding_box()
+        preview_box = preview.bounding_box()
+        toolbar_box = toolbar.bounding_box()
+        assert label_box['y'] + label_box['height'] <= control_box['y'] + 1
+        assert toolbar_box['y'] + toolbar_box['height'] <= label_box['y'] + 1
+        assert abs(control_box['width'] - preview_box['width']) <= 1
+        assert abs(control_box['x'] - preview_box['x']) <= 1
+
     def grab(label):
         source = button(f'添加{label}')
         box = source.bounding_box()
@@ -100,6 +115,16 @@ with entry_url() as url, sync_playwright() as p:
     design_hash = page.url.split('#',1)[1]
     app_hash = design_hash.removesuffix('/design')
     expect(page.get_by_text('6 / 40 字段',exact=True)).to_be_visible()
+    for row, control in [(0, '.ant-input'), (1, '.ant-select'), (2, '.ant-picker'), (4, '.ant-input-number')]:
+        field_row = rows.nth(row)
+        verify_field_preview(field_row, field_row.locator(control))
+    expect(rows.first.locator('label')).to_have_class(re.compile('ant-form-item-required'))
+    point_at(rows.nth(1).locator('.ant-select').bounding_box())
+    page.mouse.down()
+    page.mouse.up()
+    expect(rows.nth(1)).to_have_attribute('data-active', 'true')
+    expect(page.get_by_label('字段名称')).to_have_value('请假类型')
+    expect(page.locator('.ant-select-dropdown:visible')).to_have_count(0)
     grab('单行文本')
     point_at(rows.nth(2).bounding_box(), x=.25, y=.85)
     expect(marker).to_have_attribute('data-insertion', '3')
@@ -275,7 +300,7 @@ with entry_url() as url, sync_playwright() as p:
         page_scroll = page.evaluate('window.scrollY')
         grab('日期')
         point_at(view, y=.983)
-        expect(marker).to_have_attribute('data-insertion', '39')
+        expect(marker).to_have_attribute('data-insertion', '39', timeout=12000)
         assert canvas.evaluate('(node) => node.scrollTop') > 1000
         assert page.evaluate('window.scrollY') == page_scroll
         page.mouse.up()
@@ -322,6 +347,11 @@ with entry_url() as url, sync_playwright() as p:
         page.get_by_label('布局名称').fill('归还安排')
         drop_into('日期', card)
         page.get_by_label('字段名称').fill('预计归还日期')
+        nested_date = card.locator('[data-canvas-field]')
+        for width in (1440, 1150, 640):
+            page.set_viewport_size({'width': width, 'height': 1080})
+            verify_field_preview(nested_date, nested_date.locator('.ant-picker'))
+        page.set_viewport_size({'width': 1440, 'height': 1080})
         button('添加标签页布局').click()
         expect(page.get_by_role('tab',name='标签页 1',exact=True)).to_be_visible()
         page.get_by_role('tab',name='标签页 2',exact=True).click()

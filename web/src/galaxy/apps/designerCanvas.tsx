@@ -4,7 +4,7 @@ import {
   DeleteOutlined,
   PlusOutlined,
 } from '@ant-design/icons';
-import { Button, Space, Tabs, Tooltip } from 'antd';
+import { Button, Form, Space, Tabs, Tooltip } from 'antd';
 import { type CSSProperties, useEffect, useState } from 'react';
 import styles from './apps.module.css';
 import { LayoutHandle } from './designerDrag';
@@ -45,19 +45,21 @@ function NodeActions({
   parent,
   label,
   actions,
+  className,
 }: {
   node: LayoutNode;
   index: number;
   parent: LayoutParent;
   label: string;
   actions: TreeActions;
+  className?: string;
 }) {
   const protectedNode =
     node.type !== 'field' &&
     (fieldIds(node).length !== 0 ||
       ((parent.type === 'row' || parent.type === 'tabs') && parent.children.length <= 1));
   return (
-    <Space size={0}>
+    <Space size={0} wrap className={className}>
       <Button
         size="small"
         type="text"
@@ -106,8 +108,7 @@ function CanvasItem({
   if (node.type === 'field') {
     const field = actions.fields.get(node.fieldId);
     if (!field) return null;
-    const Icon = registry[field.type].icon;
-    const label = field.label || '未命名字段';
+    const label = field.label || fieldLabels[field.type];
     return (
       <div
         data-layout-item
@@ -116,28 +117,36 @@ function CanvasItem({
         data-active={active}
         className={styles.canvasRow}
       >
-        <LayoutHandle id={node.id} label={label} disabled={actions.locked} />
-        <button
-          className={styles.canvasSelect}
-          type="button"
-          aria-pressed={active}
-          onClick={() => actions.select(node.id)}
-        >
-          <span className={styles.fieldIcon}>
-            <Icon />
-          </span>
-          <span>
-            <strong>
-              {label}
-              {field.required && <span className={styles.required}> *</span>}
-            </strong>
-            <small>{fieldLabels[field.type]}</small>
-          </span>
-        </button>
-        <div className={styles.canvasControl} aria-hidden="true">
-          {registry[field.type].control(field, true)}
+        <div className={styles.canvasPreview}>
+          <div inert data-field-preview>
+            <Form.Item
+              layout="vertical"
+              label={label}
+              required={field.required}
+              className={styles.canvasItem}
+            >
+              {registry[field.type].control(field)}
+            </Form.Item>
+          </div>
+          <button
+            className={styles.canvasSelect}
+            type="button"
+            aria-label={label}
+            aria-pressed={active}
+            onClick={() => actions.select(node.id)}
+          />
         </div>
-        <NodeActions node={node} index={index} parent={parent} label={label} actions={actions} />
+        <div className={styles.canvasToolbar} data-field-toolbar>
+          <LayoutHandle id={node.id} label={label} disabled={actions.locked} />
+          <NodeActions
+            node={node}
+            index={index}
+            parent={parent}
+            label={label}
+            actions={actions}
+            className={styles.canvasActions}
+          />
+        </div>
       </div>
     );
   }
