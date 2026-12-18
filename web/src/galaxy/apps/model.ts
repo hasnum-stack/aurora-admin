@@ -1,4 +1,5 @@
 import type {
+  AppDraft,
   Field,
   FieldType,
   FormApp,
@@ -54,6 +55,34 @@ export const newField = (type: FieldType, fields: Field[]): Field => ({
   required: false,
   ...(type === 'select' ? { options: ['选项 1', '选项 2'] } : {}),
 });
+
+/** Insert a new field definition, and place only its reference in the layout. */
+export function addField(
+  draft: Pick<AppDraft, 'draft' | 'draftLayout'>,
+  type: FieldType,
+  index = draft.draftLayout.children.length,
+) {
+  const { children } = draft.draftLayout;
+  if (
+    draft.draft.length >= maxFields ||
+    !Number.isInteger(index) ||
+    index < 0 ||
+    index > children.length
+  ) {
+    return null;
+  }
+  const field = newField(type, draft.draft);
+  return {
+    field,
+    patch: {
+      draft: [...draft.draft, field],
+      draftLayout: {
+        ...draft.draftLayout,
+        children: [...children.slice(0, index), fieldNode(field.id), ...children.slice(index)],
+      },
+    },
+  };
+}
 
 export const leaveFields = (): Field[] => [
   { id: newNodeId(), type: 'text', label: '申请人', required: true, placeholder: '请输入姓名' },

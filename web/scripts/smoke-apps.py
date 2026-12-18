@@ -72,6 +72,21 @@ with entry_url() as url, sync_playwright() as p:
     def group(name):
         page.get_by_role('tree',name='应用菜单树').get_by_text(name,exact=True).click()
 
+    canvas = page.locator('[data-form-canvas]')
+    rows = canvas.locator('[data-canvas-field]')
+    marker = page.locator('[data-insertion]')
+
+    def grab(label):
+        source = button(f'添加{label}')
+        box = source.bounding_box()
+        assert box, f'Missing palette button: {label}'
+        page.mouse.move(box['x'] + box['width'] / 2, box['y'] + box['height'] / 2)
+        page.mouse.down()
+
+    def point_at(box, x=.5, y=.5):
+        assert box
+        page.mouse.move(box['x'] + box['width'] * x, box['y'] + box['height'] * y, steps=12)
+
     page.goto(url)
     login()
     nav('应用中心').click()
@@ -85,7 +100,19 @@ with entry_url() as url, sync_playwright() as p:
     design_hash = page.url.split('#',1)[1]
     app_hash = design_hash.removesuffix('/design')
     expect(page.get_by_text('6 / 40 字段',exact=True)).to_be_visible()
-    button('添加单行文本').click()
+    grab('单行文本')
+    point_at(rows.nth(2).bounding_box(), x=.25, y=.85)
+    expect(marker).to_have_attribute('data-insertion', '3')
+    expect(marker).to_have_text('在此添加「单行文本」')
+    expect(page.locator('[data-dnd-overlay]').get_by_text('单行文本',exact=True)).to_be_visible()
+    expect(rows).to_have_count(6)
+    snap('drag-insertion')
+    page.mouse.up()
+    expect(rows).to_have_count(7)
+    expect(rows.nth(3)).to_have_attribute('data-active', 'true')
+    expect(marker).to_have_count(0)
+    expect(page.get_by_label('字段名称')).to_have_value('单行文本')
+    snap('drag-selected')
     page.get_by_label('字段名称').fill('交接安排')
     button('上移交接安排').click()
     expect(page.get_by_label('字段名称')).to_have_value('交接安排')
@@ -190,6 +217,79 @@ with entry_url() as url, sync_playwright() as p:
     expect(nav('请假管理')).to_be_visible()
     expect(button('新增记录')).to_have_count(0)
     expect(page.get_by_role('row').filter(has_text='探亲')).to_be_visible()
+    if not live:
+        logout()
+        login()
+        nav('应用中心').click()
+        button('新建应用').click()
+        page.get_by_label('应用名称',exact=True).fill('空白表单示例')
+        select('起始模板','空白应用',page.get_by_role('dialog'))
+        button('创建并设计').click()
+        heading('表单设计')
+        grab('日期')
+        point_at(canvas.bounding_box())
+        expect(canvas.get_by_text('松开添加「日期」')).to_be_visible()
+        snap('drag-empty')
+        page.mouse.up()
+        expect(rows).to_have_count(1)
+        expect(page.get_by_label('字段名称')).to_have_value('日期')
+
+        # First position, then keyboard/click add to end with no duplicate.
+        grab('下拉选择')
+        point_at(rows.first.bounding_box(), y=.12)
+        expect(marker).to_have_attribute('data-insertion', '0')
+        page.mouse.up()
+        expect(rows.first).to_contain_text('下拉选择')
+        button('添加数字').press('Enter')
+        expect(rows).to_have_count(3)
+        expect(rows.last).to_contain_text('数字')
+        button('添加单行文本').click()
+        expect(rows).to_have_count(4)
+        expect(rows.last).to_contain_text('单行文本')
+
+        # Cancellation never modifies the draft or property selection.
+        grab('日期')
+        point_at(rows.first.bounding_box(), y=.2)
+        expect(marker).to_have_attribute('data-insertion', '0')
+        page.keyboard.press('Escape')
+        expect(marker).to_have_count(0)
+        point_at(button('添加日期').bounding_box())
+        page.mouse.up()
+        expect(rows).to_have_count(4)
+        expect(page.get_by_label('字段名称')).to_have_value('单行文本')
+
+        # Just outside the canvas: an overlapping drag ghost is not a valid target.
+        grab('日期')
+        point_at(rows.first.bounding_box(), y=.2)
+        expect(marker).to_have_count(1)
+        point_at(canvas.bounding_box(), x=-.01, y=.25)
+        expect(marker).to_have_count(0)
+        page.mouse.up()
+        expect(rows).to_have_count(4)
+
+        for _ in range(35):
+            button('添加数字').click()
+        expect(rows).to_have_count(39)
+        canvas.evaluate('(node) => { node.scrollTop = 0 }')
+        view = canvas.bounding_box()
+        page_scroll = page.evaluate('window.scrollY')
+        grab('日期')
+        point_at(view, y=.983)
+        expect(marker).to_have_attribute('data-insertion', '39')
+        assert canvas.evaluate('(node) => node.scrollTop') > 1000
+        assert page.evaluate('window.scrollY') == page_scroll
+        page.mouse.up()
+        expect(rows).to_have_count(40)
+        expect(rows.last).to_have_attribute('data-active', 'true')
+        expect(rows.last).to_contain_text('日期')
+        expect(marker).to_have_count(0)
+        expect(button('添加日期')).to_be_disabled()
+        grab('日期')
+        point_at(canvas.bounding_box(), y=.7)
+        page.mouse.up()
+        expect(rows).to_have_count(40)
+        expect(marker).to_have_count(0)
+        print('PASS: drag overlay, empty and middle placement, first slot, keyboard, click, Escape, outside, canvas-only scroll and field cap')
     assert not errors, errors
     print('PASS: create, design, draft, preview, publish, three-level menu, records, version history, menu move, role authorization:', 'API' if live else 'Pages Mock')
     browser.close()

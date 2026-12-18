@@ -4,7 +4,6 @@ import {
   ArrowUpOutlined,
   DeleteOutlined,
   EyeOutlined,
-  PlusOutlined,
   RocketOutlined,
   SaveOutlined,
 } from '@ant-design/icons';
@@ -13,7 +12,6 @@ import {
   App,
   Button,
   Card,
-  Empty,
   Form,
   Input,
   Modal,
@@ -22,22 +20,22 @@ import {
   Switch,
   Typography,
 } from 'antd';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useBlocker, useParams } from 'react-router';
 import { PageHeader } from '@/components/Shared';
 import { HttpError } from '@/utils/request';
 import styles from './apps.module.css';
 import { AppBoundary } from './boundary';
+import { FieldCanvas, FieldPaletteButton, FormDesignerDrag } from './designerDrag';
 import {
+  addField,
   appIcons,
   appPath,
   createLayout,
   fieldLabels,
-  fieldNode,
   fieldsInLayout,
   maxFields,
   moveItem,
-  newField,
   normalizeFields,
 } from './model';
 import { FormRenderer, fieldTypes, registry } from './registry';
@@ -50,7 +48,9 @@ export default function Designer() {
   return (
     <AppBoundary appId={appId} requireManage>
       {(app, refresh) => (
-        <DesignSession key={app.id} initial={app} refresh={refresh} latest={app} />
+        <FormDesignerDrag key={app.id}>
+          <DesignSession initial={app} refresh={refresh} latest={app} />
+        </FormDesignerDrag>
       )}
     </AppBoundary>
   );
@@ -80,27 +80,26 @@ function DesignSession({
   const [preview, setPreview] = useState(false);
   const [publish, setPublish] = useState(false);
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
   const [failure, setFailure] = useState<string>();
   const blocker = useBlocker(dirty || saving);
   const ordered = fieldsInLayout(draft.draft, draft.draftLayout);
   const selected = draft.draft.find((field) => field.id === current);
   const stale = latest.revision > app.revision;
+  const locked = saving || stale;
+  const canAdd = !locked && draft.draft.length < maxFields;
 
   function change(patch: Partial<AppDraft>) {
     setDraft((previous) => ({ ...previous, ...patch }));
     setDirty(true);
     setFailure(undefined);
   }
-  function add(type: FieldType) {
-    const field = newField(type, draft.draft);
-    change({
-      draft: [...draft.draft, field],
-      draftLayout: {
-        ...draft.draftLayout,
-        children: [...draft.draftLayout.children, fieldNode(field.id)],
-      },
-    });
-    setCurrent(field.id);
+  function add(type: FieldType, index?: number) {
+    if (savingRef.current || stale) return;
+    const result = addField(draft, type, index);
+    if (!result) return;
+    change(result.patch);
+    setCurrent(result.field.id);
   }
   function modify(patch: Partial<Field>) {
     change({
@@ -135,6 +134,8 @@ function DesignSession({
     };
   }
   async function persist(withPublish: boolean) {
+    if (savingRef.current || stale) return;
+    savingRef.current = true;
     setSaving(true);
     setFailure(undefined);
     try {
@@ -161,6 +162,7 @@ function DesignSession({
       setFailure((error as Error).message);
       setPublish(false);
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   }
@@ -184,7 +186,7 @@ function DesignSession({
           </Button>
           <Button
             icon={<SaveOutlined />}
-            disabled={!dirty || stale}
+            disabled={!dirty || locked}
             loading={saving && !publish}
             onClick={() => void persist(false)}
           >
@@ -241,24 +243,10 @@ function DesignSession({
       <div className={styles.designGrid}>
         <Card title="组件库" size="small">
           <Space orientation="vertical" size={8} style={{ display: 'flex' }}>
-            {fieldTypes.map((type) => {
-              const Icon = registry[type].icon;
-              return (
-                <Button
-                  key={type}
-                  block
-                  icon={<Icon />}
-                  disabled={saving || draft.draft.length >= maxFields}
-                  aria-label={`添加${fieldLabels[type]}`}
-                  onClick={() => add(type)}
-                >
-                  {fieldLabels[type]} <PlusOutlined />
-                </Button>
-              );
-            })}
-            <Typography.Text type="secondary">
-              点击组件添加到画布。首版支持以上四种字段。
-            </Typography.Text>
+            {fieldTypes.map((type) => (
+              <FieldPaletteButton key={type} type={type} disabled={!canAdd} onAdd={add} />
+            ))}
+            <Typography.Text type="secondary">拖到画布指定位置，或点击添加到末尾。</Typography.Text>
           </Space>
         </Card>
         <Card
@@ -270,102 +258,103 @@ function DesignSession({
             </Typography.Text>
           }
         >
-          {!draft.draft.length ? (
-            <Empty description="从组件库添加第一个字段" />
-          ) : (
-            <ol className={styles.canvasList}>
-              {ordered.map((field, index) => {
-                const Icon = registry[field.type].icon;
-                const label = field.label || '未命名字段';
-                return (
-                  <li
-                    key={field.id}
-                    className={styles.canvasRow}
-                    data-active={field.id === current}
-                  >
-                    <button
-                      className={styles.canvasSelect}
-                      type="button"
-                      aria-pressed={field.id === current}
-                      onClick={() => setCurrent(field.id)}
+          <FieldCanvas disabled={!canAdd} fieldCount={ordered.length} onAdd={add}>
+            {!!ordered.length && (
+              <ol className={styles.canvasList}>
+                {ordered.map((field, index) => {
+                  const Icon = registry[field.type].icon;
+                  const label = field.label || '未命名字段';
+                  return (
+                    <li
+                      key={field.id}
+                      data-canvas-field
+                      className={styles.canvasRow}
+                      data-active={field.id === current}
                     >
-                      <span className={styles.fieldIcon}>
-                        <Icon />
-                      </span>
-                      <span>
-                        <strong>
-                          {label}
-                          {field.required && <span className={styles.required}> *</span>}
-                        </strong>
-                        <small>{fieldLabels[field.type]}</small>
-                      </span>
-                    </button>
-                    <div className={styles.canvasControl} aria-hidden="true">
-                      {registry[field.type].control(field, true)}
-                    </div>
-                    <Space size={0}>
-                      <Button
-                        size="small"
-                        type="text"
-                        icon={<ArrowUpOutlined />}
-                        aria-label={`上移${label}`}
-                        disabled={saving || index === 0}
-                        onClick={() =>
-                          change({
-                            draftLayout: {
-                              ...draft.draftLayout,
-                              children: moveItem(draft.draftLayout.children, index, -1),
-                            },
-                          })
-                        }
-                      />
-                      <Button
-                        size="small"
-                        type="text"
-                        icon={<ArrowDownOutlined />}
-                        aria-label={`下移${label}`}
-                        disabled={saving || index === draft.draft.length - 1}
-                        onClick={() =>
-                          change({
-                            draftLayout: {
-                              ...draft.draftLayout,
-                              children: moveItem(draft.draftLayout.children, index, 1),
-                            },
-                          })
-                        }
-                      />
-                      <Button
-                        size="small"
-                        type="text"
-                        icon={<DeleteOutlined />}
-                        danger
-                        aria-label={`删除${label}`}
-                        disabled={saving}
-                        onClick={() => {
-                          const fields = ordered.filter(({ id }) => id !== field.id);
-                          if (current === field.id)
-                            setCurrent(fields[Math.min(index, fields.length - 1)]?.id);
-                          change({
-                            draft: draft.draft.filter(({ id }) => id !== field.id),
-                            draftLayout: {
-                              ...draft.draftLayout,
-                              children: draft.draftLayout.children.filter(
-                                ({ fieldId }) => fieldId !== field.id,
-                              ),
-                            },
-                          });
-                        }}
-                      />
-                    </Space>
-                  </li>
-                );
-              })}
-            </ol>
-          )}
+                      <button
+                        className={styles.canvasSelect}
+                        type="button"
+                        aria-pressed={field.id === current}
+                        onClick={() => setCurrent(field.id)}
+                      >
+                        <span className={styles.fieldIcon}>
+                          <Icon />
+                        </span>
+                        <span>
+                          <strong>
+                            {label}
+                            {field.required && <span className={styles.required}> *</span>}
+                          </strong>
+                          <small>{fieldLabels[field.type]}</small>
+                        </span>
+                      </button>
+                      <div className={styles.canvasControl} aria-hidden="true">
+                        {registry[field.type].control(field, true)}
+                      </div>
+                      <Space size={0}>
+                        <Button
+                          size="small"
+                          type="text"
+                          icon={<ArrowUpOutlined />}
+                          aria-label={`上移${label}`}
+                          disabled={locked || index === 0}
+                          onClick={() =>
+                            change({
+                              draftLayout: {
+                                ...draft.draftLayout,
+                                children: moveItem(draft.draftLayout.children, index, -1),
+                              },
+                            })
+                          }
+                        />
+                        <Button
+                          size="small"
+                          type="text"
+                          icon={<ArrowDownOutlined />}
+                          aria-label={`下移${label}`}
+                          disabled={locked || index === draft.draft.length - 1}
+                          onClick={() =>
+                            change({
+                              draftLayout: {
+                                ...draft.draftLayout,
+                                children: moveItem(draft.draftLayout.children, index, 1),
+                              },
+                            })
+                          }
+                        />
+                        <Button
+                          size="small"
+                          type="text"
+                          icon={<DeleteOutlined />}
+                          danger
+                          aria-label={`删除${label}`}
+                          disabled={locked}
+                          onClick={() => {
+                            const fields = ordered.filter(({ id }) => id !== field.id);
+                            if (current === field.id)
+                              setCurrent(fields[Math.min(index, fields.length - 1)]?.id);
+                            change({
+                              draft: draft.draft.filter(({ id }) => id !== field.id),
+                              draftLayout: {
+                                ...draft.draftLayout,
+                                children: draft.draftLayout.children.filter(
+                                  ({ fieldId }) => fieldId !== field.id,
+                                ),
+                              },
+                            });
+                          }}
+                        />
+                      </Space>
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+          </FieldCanvas>
         </Card>
         <div className={styles.propertyStack}>
           <Card title="应用属性" size="small">
-            <Form layout="vertical" disabled={saving}>
+            <Form layout="vertical" disabled={locked}>
               <Form.Item label="应用名称">
                 <Input
                   aria-label="应用名称"
@@ -395,7 +384,7 @@ function DesignSession({
           </Card>
           <Card title="字段属性" size="small">
             {selected ? (
-              <Form layout="vertical" disabled={saving}>
+              <Form layout="vertical" disabled={locked}>
                 <Form.Item label="字段名称">
                   <Input
                     aria-label="字段名称"

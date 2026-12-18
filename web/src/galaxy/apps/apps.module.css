@@ -169,3 +169,132 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.paletteButton:not(:disabled) {
+  cursor: grab;
+}
+
+.paletteButton[data-dragging="true"] {
+  opacity: 0.65;
+}
+
+.paletteGhost {
+  color: var(--primary);
+  pointer-events: none;
+}
+
+.paletteGhost > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border: 1px solid var(--primary-border);
+  border-radius: 8px;
+  background: var(--surface, #fff);
+  box-shadow: 0 5px 16px #19275726;
+  white-space: nowrap;
+}
+
+.canvasFrame {
+  position: relative;
+}
+
+.canvasViewport {
+  max-height: min(62vh, 620px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+.canvasContent {
+  padding: 12px 8px;
+}
+
+.canvasEmpty {
+  display: grid;
+  min-height: 156px;
+  place-content: center;
+  justify-items: center;
+  gap: 7px;
+  text-align: center;
+  border: 1px dashed var(--border);
+  border-radius: 12px;
+  color: var(--muted);
+  transition:
+    background-color 150ms,
+    border-color 150ms;
+}
+
+.canvasEmpty strong {
+  color: var(--ink);
+}
+
+.canvasEmpty[data-drop-ready="true"] {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.canvasEmpty[data-drop-ready="true"] strong {
+  color: var(--primary);
+}
+
+.canvasEmptyIcon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.canvasInsertion {
+  position: absolute;
+  z-index: 2;
+  inset-inline: 6px 16px;
+  height: 2px;
+  transform: translateY(-50%);
+  color: var(--primary);
+  background: currentColor;
+  pointer-events: none;
+}
+
+.canvasInsertion::before,
+.canvasInsertion::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  transform: translateY(-50%);
+}
+
+.canvasInsertion::before {
+  left: 0;
+}
+
+.canvasInsertion::after {
+  right: 0;
+}
+
+.canvasInsertion span {
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  padding: 2px 9px;
+  background: var(--surface, #fff);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .canvasEmpty {
+    transition: none;
+  }
+}
