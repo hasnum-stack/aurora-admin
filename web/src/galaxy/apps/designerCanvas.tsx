@@ -144,7 +144,7 @@ function CanvasItem({
             parent={parent}
             label={label}
             actions={actions}
-            className={styles.canvasActions}
+            className={styles.nodeActions}
           />
         </div>
       </div>
@@ -159,9 +159,6 @@ function CanvasItem({
       className={styles.layoutBox}
     >
       <div className={styles.layoutHeader}>
-        {node.type !== 'col' && node.type !== 'tab' && (
-          <LayoutHandle id={node.id} label={label} disabled={actions.locked} />
-        )}
         <button
           className={styles.layoutTitle}
           type="button"
@@ -170,18 +167,30 @@ function CanvasItem({
         >
           {label}
         </button>
-        {node.type === 'row' && (
-          <Button
-            size="small"
-            type="text"
-            icon={<PlusOutlined />}
-            disabled={actions.locked || node.children.length >= 4}
-            onClick={() => actions.addChild(node, 'col')}
-          >
-            加一列
-          </Button>
-        )}
-        <NodeActions node={node} index={index} parent={parent} label={label} actions={actions} />
+        <div className={styles.layoutToolbar} data-layout-toolbar>
+          {node.type === 'row' && (
+            <Button
+              size="small"
+              type="text"
+              icon={<PlusOutlined />}
+              disabled={actions.locked || node.children.length >= 4}
+              onClick={() => actions.addChild(node, 'col')}
+            >
+              加一列
+            </Button>
+          )}
+          {node.type !== 'col' && node.type !== 'tab' && (
+            <LayoutHandle id={node.id} label={label} disabled={actions.locked} />
+          )}
+          <NodeActions
+            node={node}
+            index={index}
+            parent={parent}
+            label={label}
+            actions={actions}
+            className={styles.nodeActions}
+          />
+        </div>
       </div>
       {node.type === 'row' ? (
         <div

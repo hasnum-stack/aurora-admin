@@ -90,15 +90,22 @@
   border-color: var(--primary);
   background: var(--primary-soft);
 }
-.canvasToolbar {
-  order: -1;
+.canvasToolbar,
+.layoutToolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: start;
   justify-content: flex-end;
+}
+.canvasToolbar {
+  order: -1;
   min-height: 24px;
 }
-.canvasActions {
+.layoutToolbar {
+  min-width: 0;
+  margin-inline-start: auto;
+}
+.nodeActions {
   min-width: 0;
   justify-content: flex-end;
 }

@@ -356,9 +356,26 @@ with entry_url() as url, sync_playwright() as p:
         expect(page.get_by_role('tab',name='标签页 1',exact=True)).to_be_visible()
         page.get_by_role('tab',name='标签页 2',exact=True).click()
         page.get_by_label('布局名称').fill('借用数量')
+        for kind in ('row', 'card', 'tabs'):
+            layout = canvas.locator(f'[data-node-kind="{kind}"]')
+            toolbar = layout.locator(':scope > div > [data-layout-toolbar]')
+            handle = toolbar.locator('[data-move-node]')
+            expect(handle).to_be_visible()
+            title = layout.locator(':scope > div > button[aria-pressed]')
+            assert handle.bounding_box()['x'] > title.bounding_box()['x']
+        expect(canvas.locator('[data-node-kind="col"] > div > [data-layout-toolbar] [data-move-node]')).to_have_count(0)
         drop_into('数字', tab_zone)
         page.get_by_label('字段名称').fill('设备数量')
         page.get_by_role('switch',name='填写必填').click()
+
+        # Layout handles remain usable from the right-aligned toolbar.
+        point_at(page.get_by_role('button',name='拖动归还安排',exact=True).bounding_box())
+        page.mouse.down()
+        point_at(columns.nth(0).bounding_box(), y=.8)
+        expect(marker).to_have_attribute('data-drop-parent', columns.nth(0).get_attribute('data-layout-zone'))
+        page.keyboard.press('Escape')
+        page.mouse.up()
+        expect(columns.nth(1).locator('[data-node-kind="card"]')).to_have_count(1)
 
         # Move an existing field across containers rather than duplicating its value definition.
         mover = page.get_by_role('button',name='拖动借用人',exact=True)
