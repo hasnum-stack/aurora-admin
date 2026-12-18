@@ -39,27 +39,20 @@ function Zone({ parent, actions }: { parent: LayoutParent; actions: TreeActions 
   );
 }
 
-function NodeActions({
-  node,
-  index,
-  parent,
-  label,
-  actions,
-  className,
-}: {
+type CanvasNodeProps = {
   node: LayoutNode;
   index: number;
   parent: LayoutParent;
-  label: string;
   actions: TreeActions;
-  className?: string;
-}) {
+};
+
+function NodeActions({ node, index, parent, label, actions }: CanvasNodeProps & { label: string }) {
   const protectedNode =
     node.type !== 'field' &&
     (fieldIds(node).length !== 0 ||
       ((parent.type === 'row' || parent.type === 'tabs') && parent.children.length <= 1));
   return (
-    <Space size={0} wrap className={className}>
+    <Space size={0} wrap className={styles.nodeActions} data-node-actions>
       <Button
         size="small"
         type="text"
@@ -93,17 +86,40 @@ function NodeActions({
   );
 }
 
-function CanvasItem({
-  node,
-  index,
-  parent,
-  actions,
-}: {
-  node: LayoutNode;
-  index: number;
-  parent: LayoutParent;
-  actions: TreeActions;
-}) {
+function NodeHeader({ node, label, ...props }: CanvasNodeProps & { label: string }) {
+  const { actions } = props;
+  const structuralChild = node.type === 'col' || node.type === 'tab';
+  const selected = actions.current === node.id;
+  const select = () => actions.select(node.id);
+  return (
+    <div className={styles.nodeHeader} data-node-header>
+      <div className={styles.nodeHeading} data-node-heading>
+        {structuralChild ? (
+          <button
+            className={styles.nodeTitle}
+            type="button"
+            aria-pressed={selected}
+            onClick={select}
+          >
+            {label}
+          </button>
+        ) : (
+          <LayoutHandle
+            id={node.id}
+            label={label}
+            dragDisabled={actions.locked}
+            selected={selected}
+            onSelect={select}
+          />
+        )}
+      </div>
+      <NodeActions node={node} label={label} {...props} />
+    </div>
+  );
+}
+
+function CanvasItem(props: CanvasNodeProps) {
+  const { node, actions } = props;
   const active = actions.current === node.id;
   if (node.type === 'field') {
     const field = actions.fields.get(node.fieldId);
@@ -136,17 +152,7 @@ function CanvasItem({
             onClick={() => actions.select(node.id)}
           />
         </div>
-        <div className={styles.canvasToolbar} data-field-toolbar>
-          <LayoutHandle id={node.id} label={label} disabled={actions.locked} />
-          <NodeActions
-            node={node}
-            index={index}
-            parent={parent}
-            label={label}
-            actions={actions}
-            className={styles.nodeActions}
-          />
-        </div>
+        <NodeHeader {...props} label={label} />
       </div>
     );
   }
@@ -158,17 +164,18 @@ function CanvasItem({
       data-active={active}
       className={styles.layoutBox}
     >
-      <div className={styles.layoutHeader}>
-        <button
-          className={styles.layoutTitle}
-          type="button"
-          aria-pressed={active}
-          onClick={() => actions.select(node.id)}
-        >
-          {label}
-        </button>
-        <div className={styles.layoutToolbar} data-layout-toolbar>
-          {node.type === 'row' && (
+      <NodeHeader {...props} label={label} />
+      {node.type === 'row' ? (
+        <>
+          <div
+            className={styles.layoutColumns}
+            style={{ '--layout-columns': node.children.length } as CSSProperties}
+          >
+            {node.children.map((column, i) => (
+              <CanvasItem key={column.id} node={column} index={i} parent={node} actions={actions} />
+            ))}
+          </div>
+          <div className={styles.layoutFooter}>
             <Button
               size="small"
               type="text"
@@ -178,29 +185,8 @@ function CanvasItem({
             >
               加一列
             </Button>
-          )}
-          {node.type !== 'col' && node.type !== 'tab' && (
-            <LayoutHandle id={node.id} label={label} disabled={actions.locked} />
-          )}
-          <NodeActions
-            node={node}
-            index={index}
-            parent={parent}
-            label={label}
-            actions={actions}
-            className={styles.nodeActions}
-          />
-        </div>
-      </div>
-      {node.type === 'row' ? (
-        <div
-          className={styles.layoutColumns}
-          style={{ '--layout-columns': node.children.length } as CSSProperties}
-        >
-          {node.children.map((column, i) => (
-            <CanvasItem key={column.id} node={column} index={i} parent={node} actions={actions} />
-          ))}
-        </div>
+          </div>
+        </>
       ) : node.type === 'tabs' ? (
         <CanvasTabs node={node} actions={actions} />
       ) : (

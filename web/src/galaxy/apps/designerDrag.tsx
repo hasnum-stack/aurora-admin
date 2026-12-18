@@ -119,17 +119,28 @@ export function FieldPaletteButton({
 export function LayoutHandle({
   id,
   label,
-  disabled,
+  dragDisabled,
+  selected,
+  onSelect,
 }: {
   id: string;
   label: string;
-  disabled: boolean;
+  dragDisabled: boolean;
+  selected: boolean;
+  onSelect: () => void;
 }) {
+  const sourceId = `canvas-${id}`;
+  const dragged = useRef(false);
   const { ref, isDragging } = useDraggable({
-    id: `canvas-${id}`,
+    id: sourceId,
     type: sourceType,
     data: { kind: 'move', id, label },
-    disabled,
+    disabled: dragDisabled,
+  });
+  useDragDropMonitor({
+    onDragStart({ operation }) {
+      if (operation.source?.id === sourceId) dragged.current = true;
+    },
   });
   return (
     <button
@@ -137,10 +148,18 @@ export function LayoutHandle({
       ref={ref}
       data-move-node={id}
       className={styles.layoutHandle}
-      title={`拖动${label}`}
-      aria-label={`拖动${label}`}
+      title={dragDisabled ? `选择${label}` : `点击选择或拖动${label}`}
+      aria-label={dragDisabled ? `选择${label}` : `拖动${label}`}
+      aria-description={dragDisabled ? undefined : '点击选择'}
+      aria-current={selected}
       data-dragging={isDragging}
-      disabled={disabled}
+      data-drag-disabled={dragDisabled}
+      onPointerDownCapture={() => {
+        dragged.current = false;
+      }}
+      onClick={(event) => {
+        if (event.detail === 0 || !dragged.current) onSelect();
+      }}
     >
       <HolderOutlined />
     </button>

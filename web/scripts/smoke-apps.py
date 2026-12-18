@@ -76,9 +76,22 @@ with entry_url() as url, sync_playwright() as p:
     rows = canvas.locator('[data-canvas-field]')
     marker = page.locator('[data-insertion]')
 
+    def verify_node_header(node, label):
+        header = node.locator(':scope > [data-node-header]')
+        heading = header.locator('[data-node-heading]')
+        actions = header.locator('[data-node-actions]')
+        expect(heading).to_have_text('')
+        expect(heading.get_by_role('button')).to_have_count(1)
+        handle = heading.get_by_role('button', name=f'拖动{label}', exact=True)
+        expect(handle).to_be_visible()
+        expect(actions.get_by_role('button')).to_have_count(3)
+        for action in ('上移', '下移', '删除'):
+            expect(actions.get_by_role('button', name=f'{action}{label}', exact=True)).to_be_visible()
+        assert handle.bounding_box()['x'] < actions.bounding_box()['x']
+
     def verify_field_preview(row, control):
         preview = row.locator('[data-field-preview]')
-        toolbar = row.locator('[data-field-toolbar]')
+        toolbar = row.locator(':scope > [data-node-header]')
         expect(preview).to_have_attribute('inert', '')
         expect(control).to_be_visible()
         assert not control.evaluate("(node) => node.matches(':disabled')")
@@ -118,6 +131,8 @@ with entry_url() as url, sync_playwright() as p:
     for row, control in [(0, '.ant-input'), (1, '.ant-select'), (2, '.ant-picker'), (4, '.ant-input-number')]:
         field_row = rows.nth(row)
         verify_field_preview(field_row, field_row.locator(control))
+    verify_node_header(rows.first, '申请人')
+    expect(rows.first.locator('label')).to_have_text('申请人')
     expect(rows.first.locator('label')).to_have_class(re.compile('ant-form-item-required'))
     point_at(rows.nth(1).locator('.ant-select').bounding_box())
     page.mouse.down()
@@ -341,6 +356,10 @@ with entry_url() as url, sync_playwright() as p:
 
         drop_into('行布局', root)
         expect(columns).to_have_count(2)
+        button('加一列', canvas).click()
+        expect(columns).to_have_count(3)
+        button('删除列', canvas.locator('[data-node-kind="col"]').last).click()
+        expect(columns).to_have_count(2)
         drop_into('单行文本', columns.nth(0))
         page.get_by_label('字段名称').fill('借用人')
         drop_into('卡片布局', columns.nth(1))
@@ -356,26 +375,29 @@ with entry_url() as url, sync_playwright() as p:
         expect(page.get_by_role('tab',name='标签页 1',exact=True)).to_be_visible()
         page.get_by_role('tab',name='标签页 2',exact=True).click()
         page.get_by_label('布局名称').fill('借用数量')
-        for kind in ('row', 'card', 'tabs'):
-            layout = canvas.locator(f'[data-node-kind="{kind}"]')
-            toolbar = layout.locator(':scope > div > [data-layout-toolbar]')
-            handle = toolbar.locator('[data-move-node]')
-            expect(handle).to_be_visible()
-            title = layout.locator(':scope > div > button[aria-pressed]')
-            assert handle.bounding_box()['x'] > title.bounding_box()['x']
-        expect(canvas.locator('[data-node-kind="col"] > div > [data-layout-toolbar] [data-move-node]')).to_have_count(0)
+        for kind, label in [('row', '行布局'), ('card', '归还安排'), ('tabs', '标签页布局')]:
+            verify_node_header(canvas.locator(f'[data-node-kind="{kind}"]'), label)
+        expect(canvas.locator('[data-node-kind="col"] > [data-node-header] [data-move-node]')).to_have_count(0)
         drop_into('数字', tab_zone)
         page.get_by_label('字段名称').fill('设备数量')
         page.get_by_role('switch',name='填写必填').click()
 
-        # Layout handles remain usable from the right-aligned toolbar.
-        point_at(page.get_by_role('button',name='拖动归还安排',exact=True).bounding_box())
+        # Click (including keyboard activation) selects a layout; dragging does not act as a click.
+        card_handle = page.get_by_role('button',name='拖动归还安排',exact=True)
+        card_handle.click()
+        expect(card_handle).to_have_attribute('aria-current', 'true')
+        expect(page.get_by_label('布局名称')).to_have_value('归还安排')
+        tabs_handle = page.get_by_role('button',name='拖动标签页布局',exact=True)
+        tabs_handle.press('Enter')
+        expect(tabs_handle).to_have_attribute('aria-current', 'true')
+        point_at(card_handle.bounding_box())
         page.mouse.down()
         point_at(columns.nth(0).bounding_box(), y=.8)
         expect(marker).to_have_attribute('data-drop-parent', columns.nth(0).get_attribute('data-layout-zone'))
         page.keyboard.press('Escape')
         page.mouse.up()
         expect(columns.nth(1).locator('[data-node-kind="card"]')).to_have_count(1)
+        expect(tabs_handle).to_have_attribute('aria-current', 'true')
 
         # Move an existing field across containers rather than duplicating its value definition.
         mover = page.get_by_role('button',name='拖动借用人',exact=True)

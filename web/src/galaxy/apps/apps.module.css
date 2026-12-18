@@ -90,32 +90,49 @@
   border-color: var(--primary);
   background: var(--primary-soft);
 }
-.canvasToolbar,
-.layoutToolbar {
+.nodeHeader {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
-  align-items: start;
-  justify-content: flex-end;
-}
-.canvasToolbar {
-  order: -1;
+  column-gap: 4px;
+  min-width: 0;
   min-height: 24px;
 }
-.layoutToolbar {
+.canvasRow > .nodeHeader {
+  order: -1;
+}
+.nodeHeading {
+  display: flex;
+  align-items: center;
+  gap: 3px;
   min-width: 0;
-  margin-inline-start: auto;
+}
+.nodeTitle {
+  min-width: 0;
+  border: 0;
+  padding: 2px 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
 }
 .nodeActions {
   min-width: 0;
+  max-width: 100%;
+  margin-inline-start: auto;
   justify-content: flex-end;
 }
 @media (hover: hover) {
-  .canvasToolbar {
+  .canvasRow > .nodeHeader > .nodeActions {
     opacity: 0;
   }
-  .canvasRow:hover > .canvasToolbar,
-  .canvasRow:focus-within > .canvasToolbar,
-  .canvasRow[data-active="true"] > .canvasToolbar {
+  .canvasRow:hover > .nodeHeader > .nodeActions,
+  .canvasRow:focus-within > .nodeHeader > .nodeActions,
+  .canvasRow[data-active="true"] > .nodeHeader > .nodeActions {
     opacity: 1;
   }
 }
@@ -321,25 +338,10 @@
   border-color: var(--primary-border);
 }
 
-.layoutHeader {
+.layoutFooter {
   display: flex;
-  align-items: center;
-  gap: 3px;
-  min-width: 0;
-  flex-wrap: wrap;
-}
-
-.layoutTitle {
-  flex: 1;
-  min-width: 24px;
-  padding: 5px 3px;
-  border: 0;
-  background: transparent;
-  text-align: left;
-  color: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  overflow-wrap: anywhere;
+  justify-content: flex-end;
+  margin-block-start: 4px;
 }
 
 .layoutColumns {
@@ -352,7 +354,9 @@
   flex: none;
   display: grid;
   place-items: center;
-  padding: 4px 2px;
+  inline-size: 24px;
+  block-size: 24px;
+  padding: 0;
   border: 0;
   border-radius: 4px;
   color: var(--muted);
@@ -360,7 +364,11 @@
   cursor: grab;
 }
 
-.layoutHandle:hover:not(:disabled) {
+.layoutHandle[data-drag-disabled="true"] {
+  cursor: pointer;
+}
+
+.layoutHandle:hover {
   background: var(--primary-soft);
   color: var(--primary);
 }
