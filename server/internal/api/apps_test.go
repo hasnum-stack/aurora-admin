@@ -131,9 +131,31 @@ func testFormApplications(t *testing.T, request func(*http.Client, string, strin
 	if row.Version != 1 || row.Revision != 1 || row.Layout.Children[0].ID != "first" || string(row.Values["days"]) != "1.25" {
 		t.Fatalf("record did not preserve version and valid values: %#v", row)
 	}
-	a("POST", "apps", store.AppInput{Name: "其他应用", Icon: "form", Draft: fields}, &other, 201)
+	compound := store.LayoutRoot{ID: "root", Type: "root", Children: []store.LayoutNode{
+		{ID: "card", Type: "card", Title: " 基础信息 ", Children: []store.LayoutNode{
+			{ID: "row", Type: "row", Children: []store.LayoutNode{
+				{ID: "left", Type: "col", Children: root.Children[:2]},
+				{ID: "right", Type: "col", Children: root.Children[2:3]},
+			}},
+		}},
+		{ID: "tabs", Type: "tabs", Children: []store.LayoutNode{
+			{ID: "first-tab", Type: "tab", Title: "选择", Children: root.Children[3:]},
+			{ID: "empty-tab", Type: "tab", Title: "其他", Children: []store.LayoutNode{}},
+		}},
+	}}
+	a("POST", "apps", store.AppInput{Name: "其他应用", Icon: "form", Draft: fields, DraftLayout: &compound}, &other, 201)
 	otherPath := fmt.Sprintf("apps/%d", other.ID)
 	a("POST", otherPath+"/publish", map[string]any{"revision": other.Revision}, &other, 200)
+	var nested store.FormApp
+	a("GET", otherPath, nil, &nested, 200)
+	nodesOnWire, err := json.Marshal(nested.Layout)
+	if err != nil || nested.Version != 1 ||
+		nested.Layout.Children[0].Title != "基础信息" ||
+		nested.Layout.Children[0].Children[0].Children[1].Children[0].FieldID != "days" ||
+		nested.Layout.Children[1].Children[1].Children == nil ||
+		!strings.Contains(string(nodesOnWire), `"id":"empty-tab","type":"tab","title":"其他","children":[]`) {
+		t.Fatalf("nested schema not preserved: %s, %v", nodesOnWire, err)
+	}
 	foreign := fmt.Sprintf("%s/records/%d", otherPath, row.ID)
 	a("GET", foreign, nil, nil, 404)
 	v("GET", otherPath, nil, nil, 404)

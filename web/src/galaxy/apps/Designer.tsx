@@ -1,12 +1,4 @@
-import {
-  ArrowDownOutlined,
-  ArrowLeftOutlined,
-  ArrowUpOutlined,
-  DeleteOutlined,
-  EyeOutlined,
-  RocketOutlined,
-  SaveOutlined,
-} from '@ant-design/icons';
+import { ArrowLeftOutlined, EyeOutlined, RocketOutlined, SaveOutlined } from '@ant-design/icons';
 import {
   Alert,
   App,
@@ -26,22 +18,38 @@ import { PageHeader } from '@/components/Shared';
 import { HttpError } from '@/utils/request';
 import styles from './apps.module.css';
 import { AppBoundary } from './boundary';
-import { FieldCanvas, FieldPaletteButton, FormDesignerDrag } from './designerDrag';
+import { DesignerCanvas } from './designerCanvas';
 import {
-  addField,
-  appIcons,
-  appPath,
-  createLayout,
-  fieldLabels,
-  fieldsInLayout,
-  maxFields,
-  moveItem,
-  normalizeFields,
-} from './model';
-import { FormRenderer, fieldTypes, registry } from './registry';
+  type DragItem,
+  FieldCanvas,
+  FieldPaletteButton,
+  FormDesignerDrag,
+  isFieldType,
+  type PaletteItem,
+} from './designerDrag';
+import {
+  canPlace,
+  deleteLayout,
+  findLayout,
+  hasTitle,
+  insertLayout,
+  layoutLabels,
+  moveLayout,
+  newContainer,
+  normalizeLayout,
+  paletteLayouts,
+  renameLayout,
+  type Slot,
+} from './layoutTree';
+import { addField, appIcons, appPath, createLayout, maxFields, normalizeFields } from './model';
+import { FormRenderer, fieldTypes } from './registry';
 import { publishApp, saveDraft } from './service';
-import type { AppDraft, Field, FieldType, FormApp } from './types';
+import type { AppDraft, ContainerNode, Field, FormApp, LayoutNode } from './types';
 import { AppIcon, MockNotice, VersionTag } from './visuals';
+
+const layoutTemplates = Object.fromEntries(
+  paletteLayouts.map((kind) => [kind, newContainer(kind)]),
+) as Record<(typeof paletteLayouts)[number], LayoutNode>;
 
 export default function Designer() {
   const appId = Number(useParams().appId);
@@ -73,9 +81,7 @@ function DesignSession({
     draft: app.draft ?? [],
     draftLayout: app.draftLayout ?? createLayout(app.draft ?? []),
   });
-  const [current, setCurrent] = useState<string | undefined>(
-    draft.draftLayout.children[0]?.fieldId,
-  );
+  const [current, setCurrent] = useState<string | undefined>(draft.draftLayout.children[0]?.id);
   const [dirty, setDirty] = useState(false);
   const [preview, setPreview] = useState(false);
   const [publish, setPublish] = useState(false);
@@ -83,8 +89,13 @@ function DesignSession({
   const savingRef = useRef(false);
   const [failure, setFailure] = useState<string>();
   const blocker = useBlocker(dirty || saving);
-  const ordered = fieldsInLayout(draft.draft, draft.draftLayout);
-  const selected = draft.draft.find((field) => field.id === current);
+  const fields = new Map(draft.draft.map((field) => [field.id, field]));
+  const selectedNode = current ? findLayout(draft.draftLayout, current)?.node : undefined;
+  const selected = selectedNode?.type === 'field' ? fields.get(selectedNode.fieldId) : undefined;
+  const container =
+    selectedNode && selectedNode.type !== 'field' && selectedNode.type !== 'root'
+      ? selectedNode
+      : undefined;
   const stale = latest.revision > app.revision;
   const locked = saving || stale;
   const canAdd = !locked && draft.draft.length < maxFields;
@@ -94,16 +105,77 @@ function DesignSession({
     setDirty(true);
     setFailure(undefined);
   }
-  function add(type: FieldType, index?: number) {
-    if (savingRef.current || stale) return;
-    const result = addField(draft, type, index);
-    if (!result) return;
-    change(result.patch);
-    setCurrent(result.field.id);
+  function setLayout(layout: AppDraft['draftLayout'], id?: string) {
+    if (layout === draft.draftLayout) return;
+    change({ draftLayout: layout });
+    setCurrent(id);
   }
+
+  function add(
+    type: PaletteItem,
+    slot: Slot = { parentId: 'root', index: draft.draftLayout.children.length },
+  ) {
+    if (savingRef.current || stale) return;
+    if (isFieldType(type)) {
+      const result = addField(draft, type, slot);
+      if (!result) return;
+      change(result.patch);
+      setCurrent(`f-${result.field.id}`);
+      return;
+    }
+    const node = newContainer(type);
+    setLayout(insertLayout(draft.draftLayout, node, slot), node.id);
+  }
+
+  // Static template shapes are only used for hit testing; actual insertion creates fresh IDs.
+  function allows(item: DragItem, slot: Slot) {
+    if (locked) return false;
+    if (item.kind === 'new') {
+      if (isFieldType(item.type))
+        return canAdd && canPlace(draft.draftLayout, { id: '', type: 'field', fieldId: '' }, slot);
+      return canPlace(draft.draftLayout, layoutTemplates[item.type], slot);
+    }
+    const entry = findLayout(draft.draftLayout, item.id)?.node;
+    return !!entry && entry.type !== 'root' && canPlace(draft.draftLayout, entry, slot, true);
+  }
+
+  function shift(id: string, parentId: string, index: number) {
+    if (!savingRef.current && !stale)
+      setLayout(moveLayout(draft.draftLayout, id, { parentId, index }), id);
+  }
+
+  function addChild(parent: ContainerNode, type: 'tab' | 'col') {
+    if (savingRef.current || stale) return;
+    const node = newContainer(type, parent.children.length + 1);
+    const next = insertLayout(draft.draftLayout, node, {
+      parentId: parent.id,
+      index: parent.children.length,
+    });
+    if (next === draft.draftLayout) return;
+    setLayout(next, node.id);
+    return node.id;
+  }
+
+  function remove(id: string) {
+    if (savingRef.current || stale) return;
+    const node = findLayout(draft.draftLayout, id)?.node;
+    const layout = deleteLayout(draft.draftLayout, id);
+    if (layout === draft.draftLayout) return;
+    change({
+      draftLayout: layout,
+      draft:
+        node?.type === 'field'
+          ? draft.draft.filter((field) => field.id !== node.fieldId)
+          : draft.draft,
+    });
+    if (current && !findLayout(layout, current)) setCurrent(layout.children[0]?.id);
+  }
+
   function modify(patch: Partial<Field>) {
     change({
-      draft: draft.draft.map((field) => (field.id === current ? { ...field, ...patch } : field)),
+      draft: draft.draft.map((field) =>
+        field.id === selected?.id ? { ...field, ...patch } : field,
+      ),
     });
   }
   function accept(next: FormApp) {
@@ -116,9 +188,9 @@ function DesignSession({
       draftLayout: next.draftLayout ?? createLayout(next.draft ?? []),
     });
     setCurrent((previous) =>
-      next.draft?.some(({ id }) => previous === id)
+      previous && next.draftLayout && findLayout(next.draftLayout, previous)
         ? previous
-        : next.draftLayout?.children[0]?.fieldId,
+        : next.draftLayout?.children[0]?.id,
     );
     setDirty(false);
     setFailure(undefined);
@@ -131,6 +203,10 @@ function DesignSession({
       name,
       description: draft.description.trim(),
       draft: normalizeFields(draft.draft),
+      draftLayout: normalizeLayout(
+        draft.draftLayout,
+        draft.draft.map(({ id }) => id),
+      ),
     };
   }
   async function persist(withPublish: boolean) {
@@ -243,10 +319,17 @@ function DesignSession({
       <div className={styles.designGrid}>
         <Card title="组件库" size="small">
           <Space orientation="vertical" size={8} style={{ display: 'flex' }}>
+            <Typography.Text type="secondary">字段</Typography.Text>
             {fieldTypes.map((type) => (
               <FieldPaletteButton key={type} type={type} disabled={!canAdd} onAdd={add} />
             ))}
-            <Typography.Text type="secondary">拖到画布指定位置，或点击添加到末尾。</Typography.Text>
+            <Typography.Text type="secondary">布局</Typography.Text>
+            {paletteLayouts.map((type) => (
+              <FieldPaletteButton key={type} type={type} disabled={locked} onAdd={add} />
+            ))}
+            <Typography.Text type="secondary">
+              拖到画布指定位置，或点击添加到画布末尾。
+            </Typography.Text>
           </Space>
         </Card>
         <Card
@@ -258,98 +341,24 @@ function DesignSession({
             </Typography.Text>
           }
         >
-          <FieldCanvas disabled={!canAdd} fieldCount={ordered.length} onAdd={add}>
-            {!!ordered.length && (
-              <ol className={styles.canvasList}>
-                {ordered.map((field, index) => {
-                  const Icon = registry[field.type].icon;
-                  const label = field.label || '未命名字段';
-                  return (
-                    <li
-                      key={field.id}
-                      data-canvas-field
-                      className={styles.canvasRow}
-                      data-active={field.id === current}
-                    >
-                      <button
-                        className={styles.canvasSelect}
-                        type="button"
-                        aria-pressed={field.id === current}
-                        onClick={() => setCurrent(field.id)}
-                      >
-                        <span className={styles.fieldIcon}>
-                          <Icon />
-                        </span>
-                        <span>
-                          <strong>
-                            {label}
-                            {field.required && <span className={styles.required}> *</span>}
-                          </strong>
-                          <small>{fieldLabels[field.type]}</small>
-                        </span>
-                      </button>
-                      <div className={styles.canvasControl} aria-hidden="true">
-                        {registry[field.type].control(field, true)}
-                      </div>
-                      <Space size={0}>
-                        <Button
-                          size="small"
-                          type="text"
-                          icon={<ArrowUpOutlined />}
-                          aria-label={`上移${label}`}
-                          disabled={locked || index === 0}
-                          onClick={() =>
-                            change({
-                              draftLayout: {
-                                ...draft.draftLayout,
-                                children: moveItem(draft.draftLayout.children, index, -1),
-                              },
-                            })
-                          }
-                        />
-                        <Button
-                          size="small"
-                          type="text"
-                          icon={<ArrowDownOutlined />}
-                          aria-label={`下移${label}`}
-                          disabled={locked || index === draft.draft.length - 1}
-                          onClick={() =>
-                            change({
-                              draftLayout: {
-                                ...draft.draftLayout,
-                                children: moveItem(draft.draftLayout.children, index, 1),
-                              },
-                            })
-                          }
-                        />
-                        <Button
-                          size="small"
-                          type="text"
-                          icon={<DeleteOutlined />}
-                          danger
-                          aria-label={`删除${label}`}
-                          disabled={locked}
-                          onClick={() => {
-                            const fields = ordered.filter(({ id }) => id !== field.id);
-                            if (current === field.id)
-                              setCurrent(fields[Math.min(index, fields.length - 1)]?.id);
-                            change({
-                              draft: draft.draft.filter(({ id }) => id !== field.id),
-                              draftLayout: {
-                                ...draft.draftLayout,
-                                children: draft.draftLayout.children.filter(
-                                  ({ fieldId }) => fieldId !== field.id,
-                                ),
-                              },
-                            });
-                          }}
-                        />
-                      </Space>
-                    </li>
-                  );
-                })}
-              </ol>
-            )}
+          <FieldCanvas
+            disabled={locked}
+            allows={allows}
+            onPlace={(item, slot) => {
+              if (item.kind === 'new') add(item.type, slot);
+              else shift(item.id, slot.parentId, slot.index);
+            }}
+          >
+            <DesignerCanvas
+              root={draft.draftLayout}
+              fields={fields}
+              current={current}
+              locked={locked}
+              select={setCurrent}
+              shift={shift}
+              addChild={addChild}
+              remove={remove}
+            />
           </FieldCanvas>
         </Card>
         <div className={styles.propertyStack}>
@@ -382,7 +391,7 @@ function DesignSession({
               </Form.Item>
             </Form>
           </Card>
-          <Card title="字段属性" size="small">
+          <Card title={container ? '布局属性' : '字段属性'} size="small">
             {selected ? (
               <Form layout="vertical" disabled={locked}>
                 <Form.Item label="字段名称">
@@ -420,14 +429,34 @@ function DesignSession({
                   />
                 </Form.Item>
               </Form>
+            ) : container ? (
+              <Form layout="vertical" disabled={locked}>
+                <Typography.Text type="secondary">{layoutLabels[container.type]}</Typography.Text>
+                {hasTitle(container) && (
+                  <Form.Item label="布局名称">
+                    <Input
+                      aria-label="布局名称"
+                      maxLength={40}
+                      value={container.title ?? ''}
+                      onChange={({ target }) =>
+                        setLayout(
+                          renameLayout(draft.draftLayout, container.id, target.value),
+                          container.id,
+                        )
+                      }
+                    />
+                  </Form.Item>
+                )}
+              </Form>
             ) : (
-              <Typography.Text type="secondary">选中画布中的字段后编辑属性。</Typography.Text>
+              <Typography.Text type="secondary">选中画布里的字段或布局后编辑属性。</Typography.Text>
             )}
           </Card>
         </div>
       </div>
       <Modal
         title={`填写预览 · ${draft.name}`}
+        width={760}
         open={preview}
         onCancel={() => setPreview(false)}
         destroyOnHidden

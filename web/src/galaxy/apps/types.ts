@@ -7,7 +7,15 @@ export type Field = {
   placeholder?: string;
   options?: string[];
 };
-export type LayoutNode = { id: string; type: 'field'; fieldId: string };
+export type LayoutKind = 'row' | 'col' | 'tabs' | 'tab' | 'card';
+export type FieldNode = { id: string; type: 'field'; fieldId: string };
+export type ContainerNode = {
+  id: string;
+  type: LayoutKind;
+  title?: string;
+  children: LayoutNode[];
+};
+export type LayoutNode = FieldNode | ContainerNode;
 export type LayoutRoot = { id: 'root'; type: 'root'; children: LayoutNode[] };
 export type FormSchema = { fields: Field[]; layout: LayoutRoot };
 export type AppGrant = { roleId: number; access: 'read' | 'write' };

@@ -1,6 +1,7 @@
 import { deepStrictEqual, equal, ok } from 'node:assert/strict';
 import { test } from 'node:test';
 import { canvasScrollStep, resolveCanvasPlacement } from '../src/galaxy/apps/canvasPlacement.ts';
+import { fieldIds } from '../src/galaxy/apps/layoutTree.ts';
 import { addField, createLayout, fieldsInLayout, maxFields } from '../src/galaxy/apps/model.ts';
 import type { Field } from '../src/galaxy/apps/types.ts';
 
@@ -48,7 +49,7 @@ test('drop inserts one stable reference without modifying other fields; click de
   deepStrictEqual(field.options, ['选项 1', '选项 2']);
   const next = addField(patch, 'date');
   ok(next);
-  equal(next.patch.draftLayout.children.at(-1)?.fieldId, next.field.id);
+  equal(fieldIds(next.patch.draftLayout).at(-1), next.field.id);
   for (const invalid of [-1, 0.5, 4, NaN]) equal(addField(patch, 'number', invalid), null);
   const full = Array.from({ length: maxFields }, (_, i) => ({ ...first, id: String(i) }));
   equal(addField({ draft: full, draftLayout: createLayout(full) }, 'number', 0), null);

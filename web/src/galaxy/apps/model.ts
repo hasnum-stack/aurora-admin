@@ -1,13 +1,8 @@
-import type {
-  AppDraft,
-  Field,
-  FieldType,
-  FormApp,
-  LayoutNode,
-  LayoutRoot,
-  MenuNode,
-  Values,
-} from './types.ts';
+import { fieldIds, fieldNode, insertLayout, newNodeId, type Slot } from './layoutTree.ts';
+
+export { fieldNode, newNodeId } from './layoutTree.ts';
+
+import type { AppDraft, Field, FieldType, FormApp, LayoutRoot, MenuNode, Values } from './types.ts';
 
 export const maxMenuDepth = 3;
 export const maxFields = 40;
@@ -24,13 +19,6 @@ export const appIcons = [
   { value: 'clipboard', label: '档案' },
   { value: 'folder', label: '文件夹' },
 ];
-export const newNodeId = () =>
-  crypto.randomUUID?.() ?? crypto.getRandomValues(new Uint32Array(4)).join('-');
-export const fieldNode = (fieldId: string): LayoutNode => ({
-  id: `f-${fieldId}`,
-  type: 'field',
-  fieldId,
-});
 export const createLayout = (fields: Field[]): LayoutRoot => ({
   id: 'root',
   type: 'root',
@@ -38,12 +26,10 @@ export const createLayout = (fields: Field[]): LayoutRoot => ({
 });
 export function fieldsInLayout(fields: Field[], layout: LayoutRoot): Field[] {
   const byId = new Map(fields.map((field) => [field.id, field]));
-  function visit(node: LayoutRoot | LayoutNode): Field[] {
-    if (node.type === 'root') return node.children.flatMap(visit);
-    const field = byId.get(node.fieldId);
+  return fieldIds(layout).flatMap((id) => {
+    const field = byId.get(id);
     return field ? [field] : [];
-  }
-  return visit(layout);
+  });
 }
 export const newField = (type: FieldType, fields: Field[]): Field => ({
   id: newNodeId(),
@@ -60,28 +46,14 @@ export const newField = (type: FieldType, fields: Field[]): Field => ({
 export function addField(
   draft: Pick<AppDraft, 'draft' | 'draftLayout'>,
   type: FieldType,
-  index = draft.draftLayout.children.length,
+  target: Slot | number = draft.draftLayout.children.length,
 ) {
-  const { children } = draft.draftLayout;
-  if (
-    draft.draft.length >= maxFields ||
-    !Number.isInteger(index) ||
-    index < 0 ||
-    index > children.length
-  ) {
-    return null;
-  }
+  if (draft.draft.length >= maxFields) return null;
+  const slot = typeof target === 'number' ? { parentId: 'root', index: target } : target;
   const field = newField(type, draft.draft);
-  return {
-    field,
-    patch: {
-      draft: [...draft.draft, field],
-      draftLayout: {
-        ...draft.draftLayout,
-        children: [...children.slice(0, index), fieldNode(field.id), ...children.slice(index)],
-      },
-    },
-  };
+  const layout = insertLayout(draft.draftLayout, fieldNode(field.id), slot);
+  if (layout === draft.draftLayout) return null;
+  return { field, patch: { draft: [...draft.draft, field], draftLayout: layout } };
 }
 
 export const leaveFields = (): Field[] => [

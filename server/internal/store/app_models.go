@@ -36,7 +36,25 @@ type LayoutNode struct {
 	ID       string       `json:"id"`
 	Type     string       `json:"type"`
 	FieldID  string       `json:"fieldId,omitempty"`
+	Title    string       `json:"title,omitempty"`
 	Children []LayoutNode `json:"children,omitempty"`
+}
+
+// Keep container children as [] on the wire even when empty, while fields stay leaves.
+func (node LayoutNode) MarshalJSON() ([]byte, error) {
+	type plain LayoutNode
+	var children *[]LayoutNode
+	if node.Type != "field" {
+		list := node.Children
+		if list == nil {
+			list = []LayoutNode{}
+		}
+		children = &list
+	}
+	return json.Marshal(struct {
+		plain
+		Children *[]LayoutNode `json:"children,omitempty"`
+	}{plain: plain(node), Children: children})
 }
 
 type LayoutRoot struct {
@@ -130,20 +148,89 @@ func defaultFormLayout(fields []FormField) LayoutRoot {
 	return root
 }
 
+const (
+	maxLayoutNodes   = 100
+	maxLayoutDepth   = 8
+	maxLayoutColumns = 4
+	maxLayoutTabs    = 8
+)
+
 func normalizeLayout(root *LayoutRoot, fieldIDs map[string]bool) error {
-	if root.ID != "root" || root.Type != "root" || root.Children == nil || len(root.Children) != len(fieldIDs) {
-		return appInvalid("表单布局必须包含根节点，并且每个字段恰好出现一次")
+	if root.ID != "root" || root.Type != "root" || root.Children == nil {
+		return appInvalid("表单布局必须包含根节点")
 	}
 	nodes := map[string]bool{"root": true, "__proto__": true, "constructor": true, "prototype": true}
 	seenFields := make(map[string]bool, len(fieldIDs))
-	for i := range root.Children {
-		node := &root.Children[i]
-		if node.Type != "field" || len(node.Children) != 0 || !layoutKeyPattern.MatchString(node.ID) || nodes[node.ID] ||
-			!fieldIDs[node.FieldID] || seenFields[node.FieldID] {
-			return appInvalid("布局节点或字段引用无效，当前只支持字段节点")
+	count := 0
+	var walk func([]LayoutNode, string, int) error
+	walk = func(children []LayoutNode, parent string, depth int) error {
+		for i := range children {
+			node := &children[i]
+			count++
+			if count > maxLayoutNodes || depth > maxLayoutDepth || !layoutKeyPattern.MatchString(node.ID) || nodes[node.ID] {
+				return appInvalid("布局节点重复、无效、过多或嵌套过深")
+			}
+			nodes[node.ID] = true
+			switch parent {
+			case "row":
+				if node.Type != "col" {
+					return appInvalid("行布局只能包含列")
+				}
+			case "tabs":
+				if node.Type != "tab" {
+					return appInvalid("标签页布局只能包含标签页")
+				}
+			default:
+				if node.Type == "col" || node.Type == "tab" {
+					return appInvalid("列或标签页必须位于对应容器内")
+				}
+			}
+			if node.Type == "field" {
+				if len(node.Children) != 0 || node.Title != "" || !fieldIDs[node.FieldID] || seenFields[node.FieldID] {
+					return appInvalid("布局节点或字段引用无效")
+				}
+				seenFields[node.FieldID] = true
+				node.Children = nil
+				continue
+			}
+			if node.FieldID != "" {
+				return appInvalid("容器不能引用字段")
+			}
+			switch node.Type {
+			case "row":
+				if len(node.Children) < 1 || len(node.Children) > maxLayoutColumns {
+					return appInvalid("每行需要 1 至 4 列")
+				}
+			case "tabs":
+				if len(node.Children) < 1 || len(node.Children) > maxLayoutTabs {
+					return appInvalid("每组需要 1 至 8 个标签页")
+				}
+			case "card", "tab":
+				node.Title = strings.TrimSpace(node.Title)
+				if !validAppText(node.Title, 1, 40) {
+					return appInvalid("卡片或标签页名称须为 1 至 40 字")
+				}
+			case "col":
+			default:
+				return appInvalid("不支持此布局节点")
+			}
+			if node.Type != "card" && node.Type != "tab" && node.Title != "" {
+				return appInvalid("此布局不支持标题")
+			}
+			if node.Children == nil {
+				node.Children = []LayoutNode{}
+			}
+			if err := walk(node.Children, node.Type, depth+1); err != nil {
+				return err
+			}
 		}
-		nodes[node.ID], seenFields[node.FieldID] = true, true
-		node.Children = nil
+		return nil
+	}
+	if err := walk(root.Children, root.Type, 1); err != nil {
+		return err
+	}
+	if len(seenFields) != len(fieldIDs) {
+		return appInvalid("每个字段必须在布局中恰好出现一次")
 	}
 	return nil
 }

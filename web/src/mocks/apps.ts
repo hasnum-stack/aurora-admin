@@ -1,3 +1,4 @@
+import { normalizeLayout } from '@/galaxy/apps/layoutTree';
 import { createLayout, firstRows, flattenMenu, normalizeFields } from '@/galaxy/apps/model';
 import type {
   AppDraft,
@@ -131,6 +132,10 @@ export async function mockApps(
       return fail('应用名称为空或重复', 400);
     try {
       body.draft = normalizeFields(body.draft);
+      body.draftLayout = normalizeLayout(
+        body.draftLayout,
+        body.draft.map(({ id }) => id),
+      );
     } catch (error) {
       return fail((error as Error).message, 400);
     }
