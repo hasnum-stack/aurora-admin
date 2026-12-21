@@ -1,6 +1,6 @@
 # AURORA 私有开发环境
 
-用于开发和演示，不是生产服务。Nginx 提供 `web/dist` 并将同源 `/api/` 代理到 Go；PostgreSQL 17 只监听容器共享的 Unix socket。
+用于开发和演示，不是生产服务。Nginx 提供 `web/dist` 并将同源 `/api/` 代理到 Go；PostgreSQL 19 只监听容器共享的 Unix socket。
 
 ## 启动与恢复
 
@@ -38,12 +38,25 @@ PUBLIC_API_BASE=/api pnpm dev
 
 ## 数据与备份
 
-每个版本的初始化 SQL 只执行一次，以后重启不会补回已删除记录；组织权限迁移会保留现有项目。数据位于 `pg-data` 命名卷；不要执行 `docker compose down -v`，删除或重建 Codespace 前先备份并下载至本机：
+每个版本的初始化 SQL 只执行一次，以后重启不会补回已删除记录；组织权限迁移会保留现有项目。19 的数据位于 `pg19-data` 命名卷，旧版的 `pg-data` 不会被挂载或删除；不要执行 `docker compose down -v`，删除或重建 Codespace 前先备份并下载至本机：
 
 ```sh
 pg_dump -Fc aurora -f aurora.dump.local
 ```
 
 在**新的空数据库**（不是已初始化数据库）中用 `pg_restore --exit-on-error -d <空数据库名> aurora.dump.local` 恢复。备份、日志和数据库不能放进 Git。仅放演示数据；此环境不提供生产账号登录。
+
+### 从 PostgreSQL 17 迁移开发数据
+
+17 和 19 使用不同的卷。升级前，先暂停旧应用写入，在仍使用 17 的环境执行上面的 `pg_dump`，并把备份下载到本机。不要把旧卷挂到 19，也不要删除它。
+
+在新版本环境先只启动数据库，再把备份恢复到尚未运行应用初始化的 `aurora` 数据库。以下命令应在新版本仓库根目录运行：
+
+```sh
+docker compose -f .devcontainer/compose.yaml up -d --wait db
+docker compose -f .devcontainer/compose.yaml exec -T db pg_restore --exit-on-error --single-transaction -U aurora -d aurora < aurora.dump.local
+```
+
+恢复成功后再启动应用，让它按正常流程执行尚未应用的迁移。如果新数据库已经初始化，不要覆盖；使用新的空数据库恢复并验证。确认记录、登录和权限都正常之前，保留旧卷和备份。
 
 Codespaces 停机后仍可能计入存储额度。创建前确认 [个人计划用量与预算](https://docs.github.com/en/billing/concepts/product-billing/github-codespaces)，不要为这个示例启用付费。

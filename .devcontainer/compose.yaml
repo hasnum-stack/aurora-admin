@@ -29,7 +29,7 @@ services:
       - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
 
   db:
-    image: postgres:17-alpine
+    image: postgres:19.0-alpine
     restart: unless-stopped
     network_mode: none
     command: ["postgres", "-c", "listen_addresses=", "-c", "unix_socket_directories=/var/run/postgresql"]
@@ -39,7 +39,7 @@ services:
       # 仅初始化时使用随机值。开发容器通过共享的本地套接字连接，不用密码。
       POSTGRES_PASSWORD_FILE: /proc/sys/kernel/random/uuid
     volumes:
-      - pg-data:/var/lib/postgresql/data
+      - pg19-data:/var/lib/postgresql
       - pg-socket:/var/run/postgresql
     healthcheck:
       test: ["CMD", "pg_isready", "-h", "/var/run/postgresql", "-U", "aurora", "-d", "aurora"]
@@ -49,5 +49,5 @@ services:
       start_period: 10s
 
 volumes:
-  pg-data:
+  pg19-data:
   pg-socket:

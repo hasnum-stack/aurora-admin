@@ -1,6 +1,6 @@
 # AURORA Admin
 
-React 19 / Ant Design 6 / Rsbuild 2 前端 + Go 1.27 / Gin / pgx / PostgreSQL 17 后端。版本统一由根目录 `mise.toml` 管理（Node 24、pnpm 12、Go 1.27）。
+React 19 / Ant Design 6 / Rsbuild 2 前端 + Go 1.27 / Gin / pgx / PostgreSQL 19 后端。版本统一由根目录 `mise.toml` 管理（Node 24、pnpm 12、Go 1.27）。
 
 - **[公开预览](https://hasnum-stack.github.io/aurora-admin/)**：GitHub Pages 只部署 `web/dist`，使用浏览器 Mock，不连接数据库。
 - **完整开发预览**：本机 Dev Container 或个人 Codespace，Nginx 在同一地址提供前端和 `/api/`，项目数据写入 PostgreSQL。仅存放演示数据。
