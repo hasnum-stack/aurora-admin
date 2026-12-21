@@ -32,18 +32,16 @@ export function AppearanceControl() {
 
   const percent = Math.round(appearance.backgroundOpacity * 100);
   const failed = state === 'failed' || sync === 'failed';
-  const feedback =
-    state === 'failed'
-      ? '外观未保存，当前仅预览'
-      : sync === 'failed'
-        ? '暂未同步已保存外观'
-        : sync === 'loading'
-          ? '正在同步已保存外观…'
-          : state === 'saving'
-            ? '正在保存…'
-            : signedIn
-              ? '调整后自动保存'
-              : '仅预览，不保存至账号';
+  function getFeedback() {
+    if (state === 'failed') return '外观未保存，当前仅预览';
+    if (sync === 'failed') return '暂未同步已保存外观';
+    if (sync === 'loading') return '正在同步已保存外观…';
+    if (state === 'saving') return '正在保存…';
+
+    return signedIn ? '调整后自动保存' : '仅预览，不保存至账号';
+  }
+
+  const feedback = getFeedback();
 
   const content = (
     <section
