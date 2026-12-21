@@ -8,7 +8,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
-	"github.com/hasnum-stack/aurora-admin/server/internal/store"
+	"aurora/internal/store"
 )
 
 var usernamePattern = regexp.MustCompile("^[a-z][a-z0-9._-]{2,39}$")

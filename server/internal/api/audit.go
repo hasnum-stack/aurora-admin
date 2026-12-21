@@ -11,7 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
-	"github.com/hasnum-stack/aurora-admin/server/internal/store"
+	"aurora/internal/store"
 )
 
 func parseAuditFilter(query url.Values, now time.Time) (store.AuditFilter, bool) {

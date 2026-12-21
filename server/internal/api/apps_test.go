@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hasnum-stack/aurora-admin/server/internal/store"
+	"aurora/internal/store"
 	"github.com/jackc/pgx/v5"
 )
 

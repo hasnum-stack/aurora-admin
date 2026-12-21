@@ -13,8 +13,8 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/hasnum-stack/aurora-admin/server/internal/api"
-	"github.com/hasnum-stack/aurora-admin/server/internal/store"
+	"aurora/internal/api"
+	"aurora/internal/store"
 )
 
 func run() int {

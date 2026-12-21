@@ -1,4 +1,4 @@
-module github.com/hasnum-stack/aurora-admin/server
+module aurora
 
 go 1.27.5
 
