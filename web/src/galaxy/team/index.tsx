@@ -2,8 +2,12 @@ import { SearchOutlined } from '@ant-design/icons';
 import { useRequest } from 'ahooks';
 import { Badge, Input, Space, Table } from 'antd';
 import { useState } from 'react';
-import { LoadError, PageHeader, Panel, Person } from '@/components/Shared';
-import { getTeam, type Member } from './service';
+import { LoadError } from '@/components/LoadError';
+import { PageHeader } from '@/components/PageHeader';
+import { Panel } from '@/components/Panel';
+import { Person } from '@/components/Person';
+import { getTeam } from '@/organization/services/team';
+import type { Member } from '@/organization/types';
 
 export default function Team() {
   const [query, setQuery] = useState('');

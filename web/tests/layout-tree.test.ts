@@ -1,5 +1,6 @@
 import { deepStrictEqual, equal, ok, throws } from 'node:assert/strict';
 import { test } from 'node:test';
+import type { ContainerNode, LayoutRoot } from '../src/form-apps/types/index.ts';
 import {
   canPlace,
   deleteLayout,
@@ -10,8 +11,7 @@ import {
   newContainer,
   normalizeLayout,
   tabPathForField,
-} from '../src/galaxy/apps/layoutTree.ts';
-import type { ContainerNode, LayoutRoot } from '../src/galaxy/apps/types.ts';
+} from '../src/form-apps/utils/layoutTree.ts';
 
 const root = (children: LayoutRoot['children'] = []): LayoutRoot => ({
   id: 'root',

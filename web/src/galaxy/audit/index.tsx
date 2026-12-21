@@ -20,22 +20,18 @@ import {
 } from 'antd';
 import dayjs from 'dayjs';
 import { useEffect, useState } from 'react';
-import { LoadError, PageHeader, Panel } from '@/components/Shared';
+import { actionLabels, moduleLabels, resultLabels } from '@/audit/constants';
+import { LoadError } from '@/components/LoadError';
+import { PageHeader } from '@/components/PageHeader';
+import { Panel } from '@/components/Panel';
 import { isMock } from '@/services/client';
 import { HttpError } from '@/utils/request';
-import { AuditDetail } from './AuditDetail';
+import type { AuditFilters, AuditLog, AuditPage } from '../../audit/types';
+import { labelFor } from '../../audit/utils/diff';
 import styles from './audit.module.css';
-import { labelFor } from './diff';
-import { createAuditQuery } from './query';
-import { getAuditLogs } from './service';
-import {
-  type AuditFilters,
-  type AuditLog,
-  type AuditPage,
-  actionLabels,
-  moduleLabels,
-  resultLabels,
-} from './types';
+import { AuditDetail } from './components/AuditDetail';
+import { getAuditLogs } from './services';
+import { createAuditQuery } from './utils/query';
 
 const columns = (open: (log: AuditLog) => void) => [
   {

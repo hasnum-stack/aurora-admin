@@ -1,0 +1,31 @@
+.projectName {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  text-align: left;
+  line-height: 1.5;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+}
+.projectName b {
+  display: block;
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 13px;
+  max-width: 170px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.projectName:hover b {
+  color: var(--primary);
+}
+.projectName small {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 2px;
+  letter-spacing: 0.3px;
+}

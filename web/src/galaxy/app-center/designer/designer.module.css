@@ -1,0 +1,23 @@
+.notice {
+  margin-bottom: 16px;
+}
+
+.summaryBody {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.summaryBody > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.openLink {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.designSummary {
+  margin-bottom: var(--gap);
+}

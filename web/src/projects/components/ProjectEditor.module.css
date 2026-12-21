@@ -1,0 +1,13 @@
+.editForm {
+  margin-top: 24px;
+}
+.formGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 16px;
+}
+@media (max-width: 470px) {
+  .formGrid {
+    grid-template-columns: 1fr;
+  }
+}

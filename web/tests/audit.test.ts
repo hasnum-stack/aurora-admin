@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import dayjs from 'dayjs';
-import { diffSnapshots, displayValue, labelFor } from '../src/galaxy/audit/diff.ts';
-import { createAuditQuery } from '../src/galaxy/audit/query.ts';
+import { diffSnapshots, displayValue, labelFor } from '../src/audit/utils/diff.ts';
+import { createAuditQuery } from '../src/galaxy/audit/utils/query.ts';
 
 test('audit dates use local calendar days and an exclusive next-day end', () => {
   const date = dayjs('2026-12-16T17:08:00');

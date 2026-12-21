@@ -9,13 +9,16 @@ import {
 import { Button, Card, Space, theme } from 'antd';
 import dayjs from 'dayjs';
 import { useNavigate } from 'react-router';
-import { LoadError, Loading, PageHeader, Panel } from '@/components/Shared';
-import { ProjectEditor } from '@/galaxy/list/components/ProjectEditor';
-import ProjectTable from '@/galaxy/list/components/ProjectTable';
-import { statuses } from '@/galaxy/list/types';
-import { useWorkspaceData } from '@/hooks/useWorkspaceData';
+import { LoadError } from '@/components/LoadError';
+import { Loading } from '@/components/Loading';
+import { PageHeader } from '@/components/PageHeader';
+import { Panel } from '@/components/Panel';
+import { ProjectEditor } from '@/projects/components/ProjectEditor';
+import ProjectTable from '@/projects/components/ProjectTable';
+import { statuses } from '@/projects/constants';
+import { useWorkspaceData } from '@/projects/hooks/useWorkspaceData';
+import { TrendChart } from './components/TrendChart';
 import styles from './dashboard.module.css';
-import { TrendChart } from './TrendChart';
 
 // Project statuses are categorical and keep the same meaning across themes.
 const palette = ['#416bfa', '#37b497', '#adbee5', '#f2af53'];

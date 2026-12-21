@@ -1,8 +1,9 @@
 import { App, Button, Divider, Form, Input, Switch } from 'antd';
-import { PageHeader, Panel } from '@/components/Shared';
-import { resetProjects } from '@/galaxy/list/service';
+import { PageHeader } from '@/components/PageHeader';
+import { Panel } from '@/components/Panel';
+import { resetProjects } from '@/projects/services';
 import { isMock } from '@/services/client';
-import { useWorkspace } from '@/stores/workspace';
+import { useWorkspace } from '@/store';
 
 export default function Settings() {
   const { preferences, setPreferences } = useWorkspace();

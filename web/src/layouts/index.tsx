@@ -2,7 +2,6 @@ import {
   BellOutlined,
   CheckCircleFilled,
   DownOutlined,
-  FolderOutlined,
   GlobalOutlined,
   LogoutOutlined,
   MenuFoldOutlined,
@@ -13,63 +12,22 @@ import {
   SettingOutlined,
   TeamOutlined,
 } from '@ant-design/icons';
-import {
-  App,
-  Avatar,
-  Badge,
-  Breadcrumb,
-  Button,
-  Drawer,
-  Dropdown,
-  Menu,
-  type MenuProps,
-} from 'antd';
+import { App, Avatar, Badge, Breadcrumb, Button, Drawer, Dropdown, Menu } from 'antd';
 import { Suspense, useEffect, useState } from 'react';
 import { Link, Outlet, useLocation, useMatches, useNavigate } from 'react-router';
 import { AppearanceControl } from '@/appearance';
-import { Brand, Loading } from '@/components/Shared';
-import { useAppCatalog } from '@/galaxy/apps/CatalogProvider';
-import { appPath } from '@/galaxy/apps/model';
-import type { FormApp, MenuNode } from '@/galaxy/apps/types';
-import { AppIcon } from '@/galaxy/apps/visuals';
-import { logout } from '@/galaxy/login/service';
-import { type Navigation, navigation, visibleNavigation } from '@/router/navigation';
+import { Brand } from '@/components/Brand';
+import { Loading } from '@/components/Loading';
+import { useAppCatalog } from '@/form-apps/store';
+import { appPath } from '@/form-apps/utils/apps';
+import { navigation } from '@/router/navigation';
+import { visibleNavigation } from '@/router/utils/navigation';
 import { isMock } from '@/services/client';
-import { can, useWorkspace } from '@/stores/workspace';
+import { logout } from '@/services/session';
+import { can, useWorkspace } from '@/store';
+import { useMediaQuery } from './hooks/useMediaQuery';
 import styles from './layout.module.css';
-import { useMediaQuery } from './useMediaQuery';
-
-function menuItems(nodes: Navigation[], parent = ''): MenuProps['items'] {
-  return nodes.map(({ path, label, icon, children }) => {
-    const key = `${parent}/${path}`;
-    return { key, label, icon, children: children ? menuItems(children, key) : undefined };
-  });
-}
-
-function dynamicMenuItems(menu: MenuNode[], apps: FormApp[]): NonNullable<MenuProps['items']> {
-  return menu.flatMap((node) => {
-    if (node.appId === undefined)
-      return [
-        {
-          key: `@app-group:${node.id}`,
-          label: node.name,
-          icon: <FolderOutlined />,
-          children: dynamicMenuItems(node.children ?? [], apps),
-        },
-      ];
-    const published = apps.find(({ id, version }) => node.appId === id && version > 0);
-    return published
-      ? [{ key: appPath(published.id), label: node.name, icon: <AppIcon icon={published.icon} /> }]
-      : [];
-  });
-}
-function findGroups(menu: MenuNode[], id: number): string[] | undefined {
-  for (const node of menu) {
-    if (node.appId === id) return [];
-    const nested = node.children && findGroups(node.children, id);
-    if (nested) return [`@app-group:${node.id}`, ...nested];
-  }
-}
+import { dynamicMenuItems, findGroups, menuItems } from './utils/menu';
 
 export default function WorkspaceLayout() {
   const { user, setUser, preferences } = useWorkspace();

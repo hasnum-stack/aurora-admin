@@ -1,5 +1,5 @@
 import { request } from '@/services/client';
-import { useWorkspace } from '@/stores/workspace';
+import { useWorkspace } from '@/store';
 import type { Appearance } from '../types';
 import { parseAppearance } from '../utils/appearance';
 

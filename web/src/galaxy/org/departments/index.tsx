@@ -2,11 +2,15 @@ import { ApartmentOutlined, PlusOutlined } from '@ant-design/icons';
 import { useRequest } from 'ahooks';
 import { App, Button, Form, Input, InputNumber, Modal, Select, Space, Table } from 'antd';
 import { useState } from 'react';
-import { LoadError, Loading, PageHeader, Panel } from '@/components/Shared';
-import { can, useWorkspace } from '@/stores/workspace';
-import { departmentOptions, MockOrganizationNotice } from '../shared';
-import type { Department, DepartmentInput } from '../types';
-import { deleteDepartment, getDepartments, saveDepartment } from './service';
+import { LoadError } from '@/components/LoadError';
+import { Loading } from '@/components/Loading';
+import { PageHeader } from '@/components/PageHeader';
+import { Panel } from '@/components/Panel';
+import { MockOrganizationNotice } from '@/organization/components/MockOrganizationNotice';
+import { departmentOptions } from '@/organization/utils/departments';
+import { can, useWorkspace } from '@/store';
+import type { Department, DepartmentInput } from '../../../organization/types';
+import { deleteDepartment, getDepartments, saveDepartment } from './services';
 
 type Row = Department & { children?: Row[] };
 function tree(items: Department[], parentId: number | null = null): Row[] {

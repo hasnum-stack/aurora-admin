@@ -1,5 +1,3 @@
-import { normalizeLayout } from '@/galaxy/apps/layoutTree';
-import { createLayout, firstRows, flattenMenu, normalizeFields } from '@/galaxy/apps/model';
 import type {
   AppDraft,
   AppGrant,
@@ -10,8 +8,11 @@ import type {
   LayoutRoot,
   MenuNode,
   Values,
-} from '@/galaxy/apps/types';
-import type { User } from '@/stores/workspace';
+} from '@/form-apps/types';
+import { createLayout, firstRows, normalizeFields } from '@/form-apps/utils/fields';
+import { normalizeLayout } from '@/form-apps/utils/layoutTree';
+import { flattenMenu } from '@/form-apps/utils/menu';
+import type { User } from '@/store';
 
 type MockApp = FormApp & {
   draft: Field[];

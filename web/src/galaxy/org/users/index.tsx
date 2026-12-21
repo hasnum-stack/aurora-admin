@@ -2,13 +2,16 @@ import { PlusOutlined, UserOutlined } from '@ant-design/icons';
 import { useRequest } from 'ahooks';
 import { App, Button, Form, Input, Modal, Select, Space, Switch, Table, Tag } from 'antd';
 import { useState } from 'react';
-import { LoadError, PageHeader, Panel } from '@/components/Shared';
-import { can, useWorkspace } from '@/stores/workspace';
-import { getDepartments } from '../departments/service';
-import { getRoles } from '../roles/service';
-import { departmentOptions, MockOrganizationNotice } from '../shared';
-import type { OrgUser, UserInput } from '../types';
-import { getUsers, saveUser } from './service';
+import { LoadError } from '@/components/LoadError';
+import { PageHeader } from '@/components/PageHeader';
+import { Panel } from '@/components/Panel';
+import { MockOrganizationNotice } from '@/organization/components/MockOrganizationNotice';
+import { departmentOptions } from '@/organization/utils/departments';
+import { can, useWorkspace } from '@/store';
+import { getRoles } from '../../../organization/services/roles';
+import type { OrgUser, UserInput } from '../../../organization/types';
+import { getDepartments } from '../departments/services';
+import { getUsers, saveUser } from './services';
 
 export default function Users() {
   const current = useWorkspace((s) => s.user);

@@ -1,6 +1,6 @@
 import { useLayoutEffect } from 'react';
 import { isMock } from '@/services/client';
-import { useWorkspace } from '@/stores/workspace';
+import { useWorkspace } from '@/store';
 import { defaultAppearance } from '../constants/presets';
 import { getAppearance, putAppearance } from '../services/appearance';
 import { useAppearanceStore } from '../store';

@@ -1,9 +1,13 @@
 import { deepStrictEqual, equal, ok } from 'node:assert/strict';
 import { test } from 'node:test';
-import { canvasScrollStep, resolveCanvasPlacement } from '../src/galaxy/apps/canvasPlacement.ts';
-import { fieldIds } from '../src/galaxy/apps/layoutTree.ts';
-import { addField, createLayout, fieldsInLayout, maxFields } from '../src/galaxy/apps/model.ts';
-import type { Field } from '../src/galaxy/apps/types.ts';
+import {
+  canvasScrollStep,
+  resolveCanvasPlacement,
+} from '../src/components/FormDesigner/utils/canvasPlacement.ts';
+import { maxFields } from '../src/form-apps/constants/index.ts';
+import type { Field } from '../src/form-apps/types/index.ts';
+import { addField, createLayout, fieldsInLayout } from '../src/form-apps/utils/fields.ts';
+import { fieldIds } from '../src/form-apps/utils/layoutTree.ts';
 
 const viewport = { left: 100, right: 440, top: 20, bottom: 180 };
 const rows = [

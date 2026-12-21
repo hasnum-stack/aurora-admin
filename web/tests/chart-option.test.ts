@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { equalOption } from '../src/components/Chart/hooks/equalOption.ts';
+import { equalOption } from '../src/components/Chart/utils/equalOption.ts';
 
 test('chart option comparison ignores keys order, but detects nested values and removed data', () => {
   const option = { xAxis: { data: ['业务', '设计'] }, series: [{ data: [0, 2], type: 'bar' }] };

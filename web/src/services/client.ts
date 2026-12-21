@@ -1,5 +1,5 @@
 import { mockFetch } from '@/mocks';
-import { useWorkspace } from '@/stores/workspace';
+import { useWorkspace } from '@/store';
 import { createRequest, type Transport } from '@/utils/request';
 import { announceSessionMismatch } from './session-events';
 

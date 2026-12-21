@@ -1,15 +1,13 @@
 import { deepStrictEqual, equal, throws } from 'node:assert/strict';
 import { test } from 'node:test';
+import type { Field, MenuNode } from '../src/form-apps/types/index.ts';
 import {
   createLayout,
   fieldsInLayout,
   firstRows,
-  flattenMenu,
-  menuPath,
-  moveMenu,
   normalizeFields,
-} from '../src/galaxy/apps/model.ts';
-import type { Field, MenuNode } from '../src/galaxy/apps/types.ts';
+} from '../src/form-apps/utils/fields.ts';
+import { flattenMenu, menuPath, moveMenu } from '../src/form-apps/utils/menu.ts';
 
 const fields: Field[] = [
   { id: 'title', label: ' 标题 ', required: true, type: 'text' },

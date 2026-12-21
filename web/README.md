@@ -26,36 +26,46 @@ pnpm dev
 ## 功能与目录
 
 ```text
-build-config/             Rsbuild 配置与离线构建选项
+build-config/             Rsbuild 与离线构建配置
 src/
   main.tsx                React 入口
-  App.tsx                 ConfigProvider、Ant Design App、RouterProvider
-  galaxy/                 业务页面，按模块组织
-    dashboard/            指标卡、7/30 天任务趋势、状态分布、近期项目
-    list/                 部门图表联动、搜索筛选、分页、增删改查、CSV 导出
-      components/         项目表格、编辑器
-      service.ts          项目接口
-      types.ts            业务模型
-    nested-demo/reports/  多级菜单 → 项目报表 → 交付进度 / 团队分布
-    login/                模拟身份切换
-    team/                 成员搜索
-    activity/             模拟动态
-    settings/             工作空间偏好与示例重置
-  router/                 路由、权限、菜单与面包屑
-  layouts/                管理端主布局、响应式导航
-  components/             跨页面通用组件
-    Chart/                ECharts 通用组件、Hook 与按需注册
-  hooks/                  通用数据加载逻辑
-  utils/request.ts        统一 Fetch 请求库
-  services/client.ts      选择 API 地址和传输方式
-  mocks/                  本地 Request → Response 模拟接口
-  stores/                 会话与偏好
+  App.tsx                 应用根组件与 RouterProvider
+  galaxy/                 路由页面层，每个页面以 index.tsx 为入口
+    AGENTS.md             页面目录规范
+    dashboard/            运营概览
+    list/                 项目管理
+    app-center/           应用中心
+      designer/           表单设计页面
+      records/            表单记录列表页面
+    org/                  部门、角色、用户页面
+    nested-demo/reports/  交付进度、团队分布页面
+    audit/                操作审计
+    login/                登录
+    team/                 团队成员
+    activity/             动态记录
+    settings/             系统设置
+  components/             跨页面公共组件
+    FormDesigner/         表单设计器、画布、拖拽
+    FormRenderer/         表单渲染及字段注册
+    Chart/                ECharts 通用组件
+  form-apps/              表单应用接口、目录状态、类型、常量、工具
+  projects/               项目共享组件、数据获取、接口及类型
+  organization/           组织共享接口、类型及工具
+  audit/                  审计类型、常量与差异计算
+  appearance/             外观配置与同步
+  assets/                 静态资源
+  router/                 路由配置、鉴权组件、导航工具
+  layouts/                管理端布局及布局工具
+  services/               统一客户端、会话接口
+  store/                  工作空间 Zustand 状态
+  utils/                  统一 Fetch 请求库等通用工具
+  mocks/                  Request → Response 模拟接口
   styles/                 基础样式、antd 主题
 tests/                    单元测试
 scripts/                  浏览器冒烟测试、离线导出
 ```
 
-新建模块时，在 `src/galaxy/<模块名>/` 内维护页面、`service.ts`、类型与 CSS Modules；在 `src/router/navigation.tsx` 注册懒加载页面，菜单与面包屑使用同一份路由信息。优先通过组件 props、语义化样式和主题 Token 控制 antd 表现。
+新建页面时遵循 [galaxy/AGENTS.md](src/galaxy/AGENTS.md)，按需建立 `components/`、`hooks/`、`services/`、`store/`、`constants/`、`types/`、`utils/`；公共业务代码放在 galaxy 外，不让其他模块依赖页面内部代码。在 `src/router/navigation.tsx` 注册懒加载页面，菜单与面包屑使用同一份路由信息。优先通过组件 props、语义化样式和主题 Token 控制 antd 表现。
 
 ## 图表
 
@@ -73,13 +83,13 @@ import { Chart } from '@/components/Chart';
 />;
 ```
 
-可从同一入口导入 `useECharts`、`EChartsOption` 与事件类型。提供完整、不可原地修改的 option；组件会比较配置内容，业务不必用 `useMemo`。配置中的 formatter 等函数按引用比较；如果每次重新创建它，视为配置变化。事件回调使用最新版本，业务不必用 `useCallback`。容器必须有尺寸，宽高变化自动调整，隐藏为零尺寸时等待恢复。使用 Hook 时直接把回调传给元素（`ref={containerRef}`）；可以等数据就绪后才渲染容器，移除或替换容器时会释放旧实例。按需注册集中在 `src/components/Chart/echarts.ts`，当前加载柱状图和 SVG renderer。
+可从同一入口导入 `useECharts`、`EChartsOption` 与事件类型。提供完整、不可原地修改的 option；组件会比较配置内容，业务不必用 `useMemo`。配置中的 formatter 等函数按引用比较；如果每次重新创建它，视为配置变化。事件回调使用最新版本，业务不必用 `useCallback`。容器必须有尺寸，宽高变化自动调整，隐藏为零尺寸时等待恢复。使用 Hook 时直接把回调传给元素（`ref={containerRef}`）；可以等数据就绪后才渲染容器，移除或替换容器时会释放旧实例。按需注册集中在 `src/components/Chart/utils/echarts.ts`，当前加载柱状图和 SVG renderer。
 
 项目列表先按关键词和状态获取完整匹配集，再聚合部门图表及本地筛部门；表格分页不会改变统计。点击柱条可选中或取消部门，也可用下拉筛选。若接入服务端分页，应由后端另外返回同口径的全量部门统计。
 
 ## 接口与数据边界
 
-业务页面通过 `service.ts` 调用统一客户端。请求库支持查询参数、请求头、JSON、HTTP 错误、主动取消和超时（默认 15 秒）。
+业务页面通过所在模块的 `services/` 调用统一客户端。请求库支持查询参数、请求头、JSON、HTTP 错误、主动取消和超时（默认 15 秒）。
 
 ```ts
 import { request } from '@/services/client';

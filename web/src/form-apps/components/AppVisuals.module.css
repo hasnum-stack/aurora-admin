@@ -1,0 +1,15 @@
+.notice {
+  margin-bottom: 16px;
+}
+
+.appIcon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  color: var(--primary);
+  background: var(--primary-soft);
+  border-radius: 12px;
+  width: 46px;
+  height: 46px;
+  font-size: 22px;
+}

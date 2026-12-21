@@ -1,0 +1,83 @@
+.notice {
+  margin-bottom: 16px;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: var(--gap);
+}
+
+.appCard {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.cardTop,
+.cardActions,
+.cardPath {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.cardTop > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.cardActions {
+  padding-top: 12px;
+  min-height: 42px;
+  border-top: 1px solid var(--border);
+}
+
+.openLink {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.cardSummary {
+  min-height: 2em;
+  margin-bottom: auto;
+}
+
+.cardPath {
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.menuGrid {
+  display: grid;
+  gap: var(--gap);
+  align-items: start;
+}
+
+.menuGrid {
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+}
+
+.addLeaf {
+  border-top: 1px solid var(--border);
+  margin-top: 16px;
+  padding-top: 16px;
+  display: grid;
+  gap: 8px;
+}
+
+.menuFooter {
+  margin-top: var(--gap);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+@media (max-width: 680px) {
+  .menuGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

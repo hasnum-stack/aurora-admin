@@ -1,0 +1,19 @@
+.renderedLayout {
+  margin-block-end: 12px;
+}
+
+.renderedColumns {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(var(--layout-columns, 2), minmax(0, 1fr));
+}
+
+.renderedColumn {
+  min-width: 0;
+}
+
+@media (max-width: 680px) {
+  .renderedColumns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

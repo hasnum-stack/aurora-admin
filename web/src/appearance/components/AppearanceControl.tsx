@@ -1,7 +1,7 @@
 import { BgColorsOutlined, CheckOutlined } from '@ant-design/icons';
 import { Button, Popover, Slider, theme } from 'antd';
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
-import { useMediaQuery } from '@/layouts/useMediaQuery';
+import { useMediaQuery } from '@/layouts/hooks/useMediaQuery';
 import { backgrounds } from '../constants/backgrounds';
 import { appearancePresets, backgroundIds } from '../constants/presets';
 import { useAppearanceStore } from '../store';

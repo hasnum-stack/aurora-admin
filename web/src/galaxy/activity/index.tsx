@@ -1,8 +1,12 @@
 import { useRequest } from 'ahooks';
 import { ConfigProvider, Timeline } from 'antd';
-import { LoadError, Loading, PageHeader, Panel, Person } from '@/components/Shared';
+import { LoadError } from '@/components/LoadError';
+import { Loading } from '@/components/Loading';
+import { PageHeader } from '@/components/PageHeader';
+import { Panel } from '@/components/Panel';
+import { Person } from '@/components/Person';
 import { isMock } from '@/services/client';
-import { getActivity } from './service';
+import { getActivity } from './services';
 
 const avatarSize = 32;
 

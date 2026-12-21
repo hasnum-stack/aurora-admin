@@ -1,10 +1,10 @@
 import { BarChartOutlined } from '@ant-design/icons';
 import { Button, Empty, Tag, theme } from 'antd';
 import { Chart, type EChartsOption } from '@/components/Chart';
-import { Panel } from '@/components/Shared';
-import type { Department } from '@/galaxy/org/types';
+import { Panel } from '@/components/Panel';
+import type { Department } from '@/organization/types';
+import type { Project } from '../../../projects/types';
 import styles from '../list.module.css';
-import type { Project } from '../types';
 
 type Props = {
   departments: Department[];

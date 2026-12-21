@@ -1,4 +1,4 @@
-import type { Project } from '@/galaxy/list/types';
+import type { Project } from '@/projects/types';
 import { mockDepartments } from './org';
 
 const projectRows: Omit<Project, 'ownerId' | 'departmentId'>[] = [

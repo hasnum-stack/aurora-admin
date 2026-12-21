@@ -1,6 +1,6 @@
-import { diffSnapshots } from '@/galaxy/audit/diff';
-import type { AuditAction, AuditLog, AuditPage, Snapshot } from '@/galaxy/audit/types';
-import type { Project } from '@/galaxy/list/types';
+import type { AuditAction, AuditLog, AuditPage, Snapshot } from '@/audit/types';
+import { diffSnapshots } from '@/audit/utils/diff';
+import type { Project } from '@/projects/types';
 
 const key = 'aurora-mock-audit-v1';
 const admin = { actorId: 7, actorName: '演示管理员' };

@@ -1,7 +1,7 @@
 import { type RefCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { initChart } from '../echarts';
 import type { ChartClickEvent, ChartConfig, ChartInstance, EChartsOption } from '../types';
-import { equalOption } from './equalOption';
+import { initChart } from '../utils/echarts';
+import { equalOption } from '../utils/equalOption';
 
 export function useECharts({ option, theme, onClick, onReady }: ChartConfig) {
   // Keep the chart tied to the actual DOM node, even when the caller remains mounted.

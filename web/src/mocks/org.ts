@@ -1,5 +1,5 @@
-import type { Department, OrgRole, OrgUser, Permission } from '@/galaxy/org/types';
-import type { Role, User } from '@/stores/workspace';
+import type { Department, OrgRole, OrgUser, Permission } from '@/organization/types';
+import type { Role, User } from '@/store';
 
 export const mockDepartments: Department[] = [
   { id: 1, parentId: null, name: 'AURORA 工作空间', position: 0 },

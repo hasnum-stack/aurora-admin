@@ -9,12 +9,13 @@ import { Alert, Button, Form, Input, Segmented } from 'antd';
 import { useEffect, useState } from 'react';
 import { Navigate, useLocation } from 'react-router';
 import { AppearanceControl } from '@/appearance';
-import { Brand } from '@/components/Shared';
-import { isVisiblePage, navigation, visibleNavigation } from '@/router/navigation';
+import { Brand } from '@/components/Brand';
+import { navigation } from '@/router/navigation';
+import { isVisiblePage, visibleNavigation } from '@/router/utils/navigation';
 import { isMock } from '@/services/client';
-import { type Role, useWorkspace } from '@/stores/workspace';
+import { type Role, useWorkspace } from '@/store';
+import { type Credentials, login } from '../../services/session';
 import styles from './login.module.css';
-import { type Credentials, login } from './service';
 
 export default function Login() {
   const { user, setUser } = useWorkspace();

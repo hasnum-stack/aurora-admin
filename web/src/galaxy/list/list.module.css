@@ -4,45 +4,6 @@
   gap: 12px;
   margin-bottom: 20px;
 }
-.projectName {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  text-align: left;
-  line-height: 1.5;
-  background: none;
-  border: 0;
-  padding: 0;
-  color: inherit;
-}
-.projectName b {
-  display: block;
-  color: var(--ink);
-  font-weight: 600;
-  font-size: 13px;
-  max-width: 170px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.projectName:hover b {
-  color: var(--primary);
-}
-.projectName small {
-  display: block;
-  font-size: 11px;
-  color: var(--muted);
-  margin-top: 2px;
-  letter-spacing: 0.3px;
-}
-.editForm {
-  margin-top: 24px;
-}
-.formGrid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0 16px;
-}
 @media (max-width: 760px) {
   .filters {
     grid-template-columns: 1fr 1fr;
@@ -52,12 +13,6 @@
     grid-column: 1 / -1;
   }
 }
-@media (max-width: 470px) {
-  .formGrid {
-    grid-template-columns: 1fr;
-  }
-}
-
 .chartTitle {
   display: inline-flex;
   align-items: center;

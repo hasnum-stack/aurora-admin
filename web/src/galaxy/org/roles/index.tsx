@@ -15,12 +15,21 @@ import {
   Typography,
 } from 'antd';
 import { useState } from 'react';
-import { LoadError, PageHeader, Panel } from '@/components/Shared';
-import { can, useWorkspace } from '@/stores/workspace';
-import { getDepartments } from '../departments/service';
-import { departmentOptions, MockOrganizationNotice } from '../shared';
-import { type Grant, type OrgRole, type Permission, type Scope, scopes } from '../types';
-import { deleteRole, getPermissions, getRoles, saveRole } from './service';
+import { LoadError } from '@/components/LoadError';
+import { PageHeader } from '@/components/PageHeader';
+import { Panel } from '@/components/Panel';
+import { MockOrganizationNotice } from '@/organization/components/MockOrganizationNotice';
+import { scopes } from '@/organization/constants';
+import { departmentOptions } from '@/organization/utils/departments';
+import { can, useWorkspace } from '@/store';
+import {
+  deleteRole,
+  getPermissions,
+  getRoles,
+  saveRole,
+} from '../../../organization/services/roles';
+import type { Grant, OrgRole, Permission, Scope } from '../../../organization/types';
+import { getDepartments } from '../departments/services';
 
 export default function Roles() {
   const query = useRequest(getRoles);

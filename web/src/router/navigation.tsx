@@ -11,30 +11,21 @@ import {
   TeamOutlined,
   UserOutlined,
 } from '@ant-design/icons';
-import type { ReactNode } from 'react';
 import { lazy } from 'react';
-import { can, type User } from '@/stores/workspace';
-
-export type Navigation = {
-  path: string;
-  label: string;
-  icon?: ReactNode;
-  page?: ReactNode;
-  children?: Navigation[];
-  permission?: string;
-};
+import type { Navigation } from './types';
 
 const Dashboard = lazy(() => import('@/galaxy/dashboard'));
 const List = lazy(() => import('@/galaxy/list'));
 const Team = lazy(() => import('@/galaxy/team'));
 const Activity = lazy(() => import('@/galaxy/activity'));
-const AppCenter = lazy(() => import('@/galaxy/apps'));
+const AppCenter = lazy(() => import('@/galaxy/app-center'));
 const Audit = lazy(() => import('@/galaxy/audit'));
 const Settings = lazy(() => import('@/galaxy/settings'));
 const Departments = lazy(() => import('@/galaxy/org/departments'));
 const Roles = lazy(() => import('@/galaxy/org/roles'));
 const Users = lazy(() => import('@/galaxy/org/users'));
-const Reports = lazy(() => import('@/galaxy/nested-demo/reports'));
+const DeliveryReport = lazy(() => import('@/galaxy/nested-demo/reports/delivery'));
+const CapacityReport = lazy(() => import('@/galaxy/nested-demo/reports/capacity'));
 
 export const navigation: Navigation[] = [
   {
@@ -75,8 +66,8 @@ export const navigation: Navigation[] = [
         path: 'reports',
         label: '项目报表',
         children: [
-          { path: 'delivery', label: '交付进度', page: <Reports mode="delivery" /> },
-          { path: 'capacity', label: '团队分布', page: <Reports mode="capacity" /> },
+          { path: 'delivery', label: '交付进度', page: <DeliveryReport /> },
+          { path: 'capacity', label: '团队分布', page: <CapacityReport /> },
         ],
       },
     ],
@@ -130,28 +121,3 @@ export const navigation: Navigation[] = [
     page: <AppCenter />,
   },
 ];
-
-export function visibleNavigation(nodes: Navigation[], user: User | null): Navigation[] {
-  return nodes.flatMap((node) => {
-    if (node.permission && !can(user, node.permission)) return [];
-    if (!node.children) return [node];
-    const children = visibleNavigation(node.children, user);
-    return children.length ? [{ ...node, children }] : [];
-  });
-}
-
-export function firstPage(nodes: Navigation[], parent = ''): string | undefined {
-  for (const node of nodes) {
-    const path = `${parent}/${node.path}`;
-    const page = node.children ? firstPage(node.children, path) : path;
-    if (page) return page;
-  }
-}
-
-// Returning after login is useful only if this account can actually open that page.
-export function isVisiblePage(nodes: Navigation[], path: string, parent = ''): boolean {
-  return nodes.some((node) => {
-    const current = `${parent}/${node.path}`;
-    return node.children ? isVisiblePage(node.children, path, current) : current === path;
-  });
-}

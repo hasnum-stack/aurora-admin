@@ -1,0 +1,19 @@
+.notice {
+  margin-bottom: 16px;
+}
+
+.editorMeta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.editorMeta {
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.recordValue {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}

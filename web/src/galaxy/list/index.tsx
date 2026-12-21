@@ -2,16 +2,19 @@ import { CloudDownloadOutlined, ReloadOutlined, SearchOutlined } from '@ant-desi
 import { App, Button, Input, type InputRef, Select, Space } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
-import { LoadError, PageHeader, Panel } from '@/components/Shared';
-import { useWorkspaceData } from '@/hooks/useWorkspaceData';
-import { can, useWorkspace } from '@/stores/workspace';
+import { LoadError } from '@/components/LoadError';
+import { PageHeader } from '@/components/PageHeader';
+import { Panel } from '@/components/Panel';
+import { statuses } from '@/projects/constants';
+import { useWorkspaceData } from '@/projects/hooks/useWorkspaceData';
+import { can, useWorkspace } from '@/store';
+import { ProjectEditor } from '../../projects/components/ProjectEditor';
+import ProjectTable from '../../projects/components/ProjectTable';
+import { getExportProjects } from '../../projects/services';
+import type { ProjectQuery } from '../../projects/types';
 import { DepartmentChart } from './components/DepartmentChart';
-import { ProjectEditor } from './components/ProjectEditor';
-import ProjectTable from './components/ProjectTable';
-import { exportProjects } from './export';
 import styles from './list.module.css';
-import { getExportProjects } from './service';
-import { type ProjectQuery, statuses } from './types';
+import { exportProjects } from './utils/export';
 
 export default function ProjectList() {
   const [filters, setFilters] = useState<ProjectQuery>({});
