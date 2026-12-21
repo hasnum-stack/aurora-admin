@@ -1,6 +1,6 @@
 module github.com/hasnum-stack/aurora-admin/server
 
-go 1.27.0
+go 1.27.5
 
 require (
 	github.com/gin-gonic/gin v1.12.0
