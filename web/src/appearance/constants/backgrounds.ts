@@ -8,7 +8,7 @@ import nebula from '@/assets/backgrounds/nebula.webp';
 import nebulaThumb from '@/assets/backgrounds/nebula-thumb.webp';
 import ocean from '@/assets/backgrounds/ocean.webp';
 import oceanThumb from '@/assets/backgrounds/ocean-thumb.webp';
-import type { BackgroundId } from './model';
+import type { BackgroundId } from '../types';
 
 export const backgrounds: Record<BackgroundId, { image: string; thumb: string }> = {
   aurora: { image: aurora, thumb: auroraThumb },

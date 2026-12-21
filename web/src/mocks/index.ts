@@ -1,6 +1,8 @@
 import dayjs from 'dayjs';
-import { cacheAppearance, readCachedAppearance } from '@/appearance/cache';
-import { type Appearance, defaultAppearance, parseAppearance } from '@/appearance/model';
+import { defaultAppearance } from '@/appearance/constants/presets';
+import type { Appearance } from '@/appearance/types';
+import { parseAppearance } from '@/appearance/utils/appearance';
+import { cacheAppearance, readCachedAppearance } from '@/appearance/utils/cache';
 import type { Project, ProjectInput } from '@/galaxy/list/types';
 import { can, useWorkspace } from '@/stores/workspace';
 import type { Transport } from '@/utils/request';

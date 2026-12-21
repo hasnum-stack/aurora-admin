@@ -1,4 +1,5 @@
-import { type Appearance, parseAppearance } from './model';
+import type { Appearance } from '../types/index.ts';
+import { parseAppearance } from './appearance.ts';
 
 type Mode = 'mock' | 'api';
 

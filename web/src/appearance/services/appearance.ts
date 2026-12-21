@@ -1,6 +1,7 @@
 import { request } from '@/services/client';
 import { useWorkspace } from '@/stores/workspace';
-import { type Appearance, parseAppearance } from './model';
+import type { Appearance } from '../types';
+import { parseAppearance } from '../utils/appearance';
 
 async function transfer(owner: number, signal: AbortSignal, value?: Appearance) {
   signal.throwIfAborted();

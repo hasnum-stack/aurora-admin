@@ -2,14 +2,14 @@ import { BgColorsOutlined, CheckOutlined } from '@ant-design/icons';
 import { Button, Popover, Slider, theme } from 'antd';
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { useMediaQuery } from '@/layouts/useMediaQuery';
-import { useAppearance } from './AppearanceProvider';
-import styles from './appearance.module.css';
-import { backgrounds } from './assets';
-import { appearancePresets, backgroundIds } from './model';
+import { backgrounds } from '../constants/backgrounds';
+import { appearancePresets, backgroundIds } from '../constants/presets';
+import { useAppearanceStore } from '../store';
+import styles from './AppearanceControl.module.css';
 
 export function AppearanceControl() {
   const { appearance, state, sync, signedIn, select, previewOpacity, commitOpacity, retry } =
-    useAppearance();
+    useAppearanceStore();
   const { token } = theme.useToken();
   const [open, setOpen] = useState(false);
   const narrow = useMediaQuery('(max-width: 570px)');

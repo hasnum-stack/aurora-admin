@@ -8,7 +8,7 @@ import { useRequest } from 'ahooks';
 import { Alert, Button, Form, Input, Segmented } from 'antd';
 import { useEffect, useState } from 'react';
 import { Navigate, useLocation } from 'react-router';
-import { AppearanceControl } from '@/appearance/AppearanceControl';
+import { AppearanceControl } from '@/appearance';
 import { Brand } from '@/components/Shared';
 import { isVisiblePage, navigation, visibleNavigation } from '@/router/navigation';
 import { isMock } from '@/services/client';

@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createAppearance, defaultAppearance, parseAppearance } from '../src/appearance/model.ts';
-import { createAppearanceWriter, type SaveState } from '../src/appearance/writer.ts';
+import { defaultAppearance } from '../src/appearance/constants/presets.ts';
+import type { SaveState } from '../src/appearance/types/index.ts';
+import { createAppearance, parseAppearance } from '../src/appearance/utils/appearance.ts';
+import { createAppearanceWriter } from '../src/appearance/utils/writer.ts';
 
 const forest = createAppearance('forest', 0.12);
 const ocean = createAppearance('ocean', 0.25);

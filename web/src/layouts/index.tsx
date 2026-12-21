@@ -26,7 +26,7 @@ import {
 } from 'antd';
 import { Suspense, useEffect, useState } from 'react';
 import { Link, Outlet, useLocation, useMatches, useNavigate } from 'react-router';
-import { AppearanceControl } from '@/appearance/AppearanceControl';
+import { AppearanceControl } from '@/appearance';
 import { Brand, Loading } from '@/components/Shared';
 import { useAppCatalog } from '@/galaxy/apps/CatalogProvider';
 import { appPath } from '@/galaxy/apps/model';

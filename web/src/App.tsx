@@ -1,7 +1,7 @@
 import { ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import { RouterProvider } from 'react-router';
-import { defaultAppearance } from './appearance/model';
+import { defaultAppearance } from '@/appearance';
 import { router } from './router';
 import { createTheme } from './styles/theme';
 

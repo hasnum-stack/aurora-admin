@@ -1,6 +1,5 @@
-import { type Appearance, sameAppearance } from './model.ts';
-
-export type SaveState = 'idle' | 'saving' | 'failed';
+import type { Appearance, SaveState } from '../types/index.ts';
+import { sameAppearance } from './appearance.ts';
 
 type Options = {
   signal: AbortSignal;
