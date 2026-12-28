@@ -1,0 +1,56 @@
+.list {
+  display: grid;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 63px;
+  border-bottom: 1px solid var(--border);
+  padding: 8px 0;
+}
+.row:last-child {
+  border-bottom: 0;
+}
+.task {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  display: grid;
+  gap: 4px;
+  padding: 4px 0;
+}
+.task strong {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.task small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.task:hover strong {
+  color: var(--primary);
+}
+.actions {
+  flex-shrink: 0;
+}
+.pagination {
+  display: flex;
+  justify-content: center;
+  margin-top: 16px;
+}
+@media (max-width: 520px) {
+  .row {
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .task {
+    flex-basis: 50%;
+  }
+  .actions {
+    margin-left: auto;
+  }
+}

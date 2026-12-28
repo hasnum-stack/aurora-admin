@@ -1,0 +1,68 @@
+.header {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 12px;
+}
+.header h2,
+.title {
+  font-size: 17px;
+  font-weight: 600;
+}
+.header p,
+.subtitle {
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 6px;
+}
+.row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+.row:last-child {
+  border-bottom: 0;
+}
+.icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 34px;
+  height: 34px;
+  color: var(--muted);
+  background: #f0f3f9;
+  border-radius: 9px;
+}
+.item {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.item strong,
+.item small {
+  display: block;
+}
+.item strong {
+  font-weight: 550;
+}
+.item small {
+  color: var(--muted);
+  margin-top: 2px;
+}
+.form {
+  margin-top: 24px;
+  max-width: 420px;
+}
+.notice {
+  margin-bottom: 18px;
+}
+@media (max-width: 500px) {
+  .row {
+    flex-wrap: wrap;
+  }
+  .row :global(.ant-btn) {
+    padding-inline: 0;
+  }
+}

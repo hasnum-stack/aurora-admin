@@ -93,7 +93,7 @@ with entry_url() as url, sync_playwright() as p:
 
     page.goto(url)
     login()
-    heading('运营概览')
+    heading('工作台')
     if not live:
         page.evaluate("""() => {
           const key = 'aurora-session-v3';
@@ -102,7 +102,7 @@ with entry_url() as url, sync_playwright() as p:
           sessionStorage.setItem(key, JSON.stringify(old));
         }""")
         page.reload()
-        heading('运营概览')
+        heading('工作台')
     expect(page.get_by_role('navigation', name='主菜单').get_by_text('动态记录', exact=True)).to_be_visible()
 
     if live:

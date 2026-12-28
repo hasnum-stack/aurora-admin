@@ -9,6 +9,7 @@ import { RouteError } from './components/RouteError';
 import { navigation } from './navigation';
 import { makeRoutes } from './utils/routes';
 
+const PersonalCenter = lazy(() => import('@/galaxy/personal-center'));
 const AppRecords = lazy(() => import('@/galaxy/app-center/records'));
 const AppDesigner = lazy(() => import('@/galaxy/app-center/designer'));
 const Login = lazy(() => import('@/galaxy/login'));
@@ -33,6 +34,7 @@ export const router = createHashRouter([
         children: [
           { index: true, element: <Landing /> },
           ...makeRoutes(navigation),
+          { path: 'personal-center', handle: '个人中心', element: <PersonalCenter /> },
           { path: 'apps/:appId', element: <AppRecords /> },
           { path: 'apps/:appId/design', element: <AppDesigner /> },
           {

@@ -9,7 +9,7 @@ React 19 / Ant Design 6 / Rsbuild 2 前端 + Go 1.27 / Gin / pgx / PostgreSQL 19
 
 ```text
 web/                      React + Rsbuild 前端、配置与测试
-  src/galaxy/             业务页面和各自的 service.ts（含 org/ 组织权限）
+  src/galaxy/             路由页面和各自的 services/（含 org/ 组织权限）
   src/components/Chart/   原生 ECharts 通用组件与 Hook
 server/
   cmd/aurora/             入口、连接配置和服务关闭
@@ -35,6 +35,12 @@ pnpm dev
 访问 `http://localhost:4173`。选择「管理员」或「只读访客」体验，账号和数据均为演示。更多见 [前端说明](web/README.md)。
 
 **跑完整项目**：用 VS Code **Reopen in Container**，或从自己的 GitHub 仓库创建 Codespace。Dev Container 会安装依赖、构建前后端、启动 API 并初始化独立数据库。打开 **Ports → 8080** 的 **Private** 地址（建议在新浏览器标签页打开）。本机 Docker Compose 下同一地址为 `http://localhost:8080`。手工启动、重建与备份见 [开发容器说明](.devcontainer/README.md)。
+
+## 工作台与个人中心
+
+登录后默认进入「工作台」，查看并维护自己的待办、常用入口和最近访问；快捷入口与动态按现有业务权限展示。个人待办不等同于审批流程，私有 API 将待办和快捷入口按当前账号写入数据库。最近访问仅保存在当前浏览器，并按账号和运行模式隔离。
+
+右上角头像菜单进入「个人中心」，管理自身资料、密码、消息偏好、外观及登录记录。用户名、部门、职位和角色由组织管理维护；头像、资料及偏好按账号保存，登录记录只保留最近成功登录。公开 Pages 为模拟数据，免密码演示不提供真实密码修改。
 
 ## 组织和权限
 

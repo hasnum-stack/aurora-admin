@@ -30,6 +30,7 @@ export default function Login() {
     const pathname = from.split('?')[0];
     // Dynamic deep links are authorized by the fresh app catalog and API after login.
     const target =
+      pathname === '/personal-center' ||
       /^\/apps\/[1-9]\d*(?:\/design)?$/.test(pathname) ||
       isVisiblePage(visibleNavigation(navigation, user), pathname)
         ? from

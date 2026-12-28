@@ -1,4 +1,5 @@
-import { App, Button, Divider, Form, Input, Switch } from 'antd';
+import { App, Button, Divider, Form, Input } from 'antd';
+import { Link } from 'react-router';
 import { PageHeader } from '@/components/PageHeader';
 import { Panel } from '@/components/Panel';
 import { resetProjects } from '@/projects/services';
@@ -34,7 +35,7 @@ export default function Settings() {
             layout="vertical"
             initialValues={preferences}
             onFinish={(v) => {
-              setPreferences({ ...v, workspace: v.workspace.trim() });
+              setPreferences({ ...preferences, workspace: v.workspace.trim() });
               message.success('偏好已保存');
             }}
           >
@@ -45,8 +46,8 @@ export default function Settings() {
             >
               <Input maxLength={30} showCount />
             </Form.Item>
-            <Form.Item name="notifications" label="显示通知红点" valuePropName="checked">
-              <Switch />
+            <Form.Item label="消息偏好">
+              <Link to="/personal-center?tab=notifications">前往个人中心设置</Link>
             </Form.Item>
             <Button type="primary" htmlType="submit">
               保存设置

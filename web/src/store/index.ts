@@ -8,6 +8,8 @@ export type User = {
   username: string;
   permissions: string[];
   securityAdmin: boolean;
+  avatar?: string;
+  notifications?: boolean;
 };
 export const can = (user: User | null, code: string) => user?.permissions?.includes(code) ?? false;
 type Preferences = { workspace: string; notifications: boolean };

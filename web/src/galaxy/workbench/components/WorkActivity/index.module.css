@@ -1,0 +1,23 @@
+.list {
+  display: grid;
+  gap: 12px;
+}
+.row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-width: 0;
+}
+.text {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.row small {
+  color: var(--muted);
+}
+.error {
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}

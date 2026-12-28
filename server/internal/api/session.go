@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gin-gonic/gin"
 	"aurora/internal/store"
+	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5"
 	"golang.org/x/crypto/bcrypt"
 )
@@ -94,6 +94,15 @@ func (s sessions) login(c *gin.Context) {
 		return
 	}
 	if err != nil {
+		failure(c, err)
+		return
+	}
+	// Sign-in history belongs to the authenticated account, never to an input user ID.
+	agent := strings.ToValidUTF8(c.Request.UserAgent(), "�")
+	if chars := []rune(agent); len(chars) > 512 {
+		agent = string(chars[:512])
+	}
+	if err := s.db.RecordLogin(c.Request.Context(), user, agent); err != nil {
 		failure(c, err)
 		return
 	}
