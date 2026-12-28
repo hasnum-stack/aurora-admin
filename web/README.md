@@ -32,6 +32,8 @@ src/
   App.tsx                 应用根组件与 RouterProvider
   galaxy/                 路由页面层，每个页面以 index.tsx 为入口
     AGENTS.md             页面目录规范
+    workbench/            工作台
+    personal-center/      个人中心（头像菜单入口）
     dashboard/            运营概览
     list/                 项目管理
     app-center/           应用中心
@@ -65,7 +67,7 @@ tests/                    单元测试
 scripts/                  浏览器冒烟测试、离线导出
 ```
 
-新建页面时遵循 [galaxy/AGENTS.md](src/galaxy/AGENTS.md)，按需建立 `components/`、`hooks/`、`services/`、`store/`、`constants/`、`types/`、`utils/`；公共业务代码放在 galaxy 外，不让其他模块依赖页面内部代码。在 `src/router/navigation.tsx` 注册懒加载页面，菜单与面包屑使用同一份路由信息。优先通过组件 props、语义化样式和主题 Token 控制 antd 表现。
+新建页面时遵循 [galaxy/AGENTS.md](src/galaxy/AGENTS.md)，按需建立 `components/`、`hooks/`、`services/`、`store/`、`constants/`、`types/`、`utils/`；公共业务代码放在 galaxy 外，不让其他模块依赖页面内部代码。在 `src/router/navigation.tsx` 注册左侧导航的懒加载页面，菜单与面包屑使用同一份路由信息；个人中心等无侧栏入口的页面直接在受保护路由中注册。优先通过组件 props、语义化样式和主题 Token 控制 antd 表现。
 
 ## 图表
 

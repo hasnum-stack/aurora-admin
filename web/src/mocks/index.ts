@@ -10,6 +10,8 @@ import { mockApps } from './apps';
 import { appendProjectAudit, queryMockAudit } from './audit';
 import { activity, initialProjects, people } from './data';
 import { mockDepartments, mockPermissions, mockPrincipal, mockRoles, mockUsers } from './org';
+import { mockProfile, recordMockLogin, withMockProfile } from './profile';
+import { mockWorkbench } from './workbench';
 
 const storageKey = 'aurora-projects-v1';
 const appearances = new Map<number, Appearance>();
@@ -63,11 +65,17 @@ export const mockFetch: Transport = async (req) => {
   if (path === 'login' && method === 'POST') {
     const { role } = await req.json();
     if (role !== 'admin' && role !== 'viewer') return error('请选择演示身份', 400);
-    return Response.json(mockPrincipal(role));
+    const user = withMockProfile(mockPrincipal(role));
+    recordMockLogin(user);
+    return Response.json(user);
   }
   if (path === 'logout' && method === 'POST') return noContent();
   const user = useWorkspace.getState().user;
   if (!user) return error('请先登录', 401);
+  const personal = await mockProfile(req, path, user);
+  if (personal) return personal;
+  const workspace = await mockWorkbench(req, path, user);
+  if (workspace) return workspace;
   if (path === 'app-menu' || path === 'apps' || path.startsWith('apps/')) {
     return (await mockApps(req, path, user)) ?? error('未匹配的应用接口', 404);
   }
@@ -88,7 +96,7 @@ export const mockFetch: Transport = async (req) => {
   }
   if (method === 'GET') {
     if (path === 'session')
-      return Response.json(mockPrincipal(user.securityAdmin ? 'admin' : 'viewer'));
+      return Response.json(withMockProfile(mockPrincipal(user.securityAdmin ? 'admin' : 'viewer')));
     if (path === 'audit-logs')
       return can(mockPrincipal(user.securityAdmin ? 'admin' : 'viewer'), 'audit.read')
         ? Response.json(queryMockAudit(searchParams))

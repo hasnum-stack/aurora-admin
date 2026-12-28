@@ -239,7 +239,7 @@ with entry_url() as url, sync_playwright() as p:
     current(page, 'aurora', 0.12)
     login(page, 'viewer')
     page.goto(url + '#/')
-    expect(page.get_by_role('heading', name='运营概览', exact=True)).to_be_visible()
+    expect(page.get_by_role('heading', name='工作台', exact=True)).to_be_visible()
     current(page, 'aurora', 0.12)
     page.set_viewport_size({'width': 390, 'height': 844})
     panel = open_palette(page)

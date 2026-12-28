@@ -13,8 +13,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/gin-gonic/gin"
 	"aurora/internal/store"
+	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 )
@@ -58,6 +58,8 @@ func New(db *store.DB, sessionKey []byte) *gin.Engine {
 	protected := group.Group("", session.authenticated)
 	protected.GET("/session", func(c *gin.Context) { c.JSON(http.StatusOK, principal(c)) })
 	appearance(protected, db)
+	workbench(protected, db)
+	profile(protected, db, session)
 	auditLogs(protected, db)
 	applications(protected, db)
 	listProjects := func(op string) gin.HandlerFunc {

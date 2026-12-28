@@ -5,6 +5,7 @@ import {
   DashboardOutlined,
   FileSearchOutlined,
   FolderOpenOutlined,
+  HomeOutlined,
   PartitionOutlined,
   SafetyCertificateOutlined,
   SettingOutlined,
@@ -14,6 +15,7 @@ import {
 import { lazy } from 'react';
 import type { Navigation } from './types';
 
+const Workbench = lazy(() => import('@/galaxy/workbench'));
 const Dashboard = lazy(() => import('@/galaxy/dashboard'));
 const List = lazy(() => import('@/galaxy/list'));
 const Team = lazy(() => import('@/galaxy/team'));
@@ -28,6 +30,12 @@ const DeliveryReport = lazy(() => import('@/galaxy/nested-demo/reports/delivery'
 const CapacityReport = lazy(() => import('@/galaxy/nested-demo/reports/capacity'));
 
 export const navigation: Navigation[] = [
+  {
+    path: 'workbench',
+    label: '工作台',
+    icon: <HomeOutlined />,
+    page: <Workbench />,
+  },
   {
     path: 'dashboard',
     permission: 'menu.dashboard',

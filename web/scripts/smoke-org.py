@@ -27,7 +27,7 @@ with sync_playwright() as p:
         button('进入演示').click()
     else:
         login('admin', 'Aurora-Admin-2026!')
-    heading('运营概览')
+    heading('工作台')
     menu('组织权限')
     menu('部门管理')
     heading('部门管理')
@@ -72,6 +72,8 @@ with sync_playwright() as p:
         page.get_by_text('退出登录',exact=True).click()
         heading('登录工作空间')
         login('browser-learner','Browser-Learner-2026!')
+        heading('工作台')
+        menu('项目管理')
         heading('项目管理')
         expect(page.get_by_role('navigation',name='主菜单').get_by_text('组织权限')).to_have_count(0)
         expect(page.get_by_text('企业运营平台升级',exact=True)).to_have_count(0)
@@ -88,7 +90,7 @@ with sync_playwright() as p:
         other.get_by_label('登录账号').fill('admin')
         other.get_by_label('密码',exact=True).fill('Aurora-Admin-2026!')
         other.get_by_role('button',name='登录工作空间',exact=True).click()
-        expect(other.get_by_role('heading',name='运营概览')).to_be_visible()
+        expect(other.get_by_role('heading',name='工作台')).to_be_visible()
         heading('登录工作空间')
         expect(button('新建项目')).to_have_count(0)
         mismatch = page.evaluate("""async id => {
@@ -96,7 +98,7 @@ with sync_playwright() as p:
             return [r.status,r.headers.get('X-Aurora-Session-Changed')];
         }""",previous_id)
         assert mismatch == [409,'1'], mismatch
-        expect(other.get_by_role('heading',name='运营概览')).to_be_visible()
+        expect(other.get_by_role('heading',name='工作台')).to_be_visible()
         other.close()
     assert not errors,errors
     print('PASS: organization navigation and ' + ('read-only mock example' if is_mock else 'department, role, account creation, restricted-login navigation, cross-tab actor binding'))

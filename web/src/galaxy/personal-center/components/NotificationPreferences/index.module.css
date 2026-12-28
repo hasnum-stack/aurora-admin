@@ -1,0 +1,18 @@
+.title {
+  font-size: 17px;
+  font-weight: 600;
+}
+.description,
+.row p {
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 6px;
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 24px 0;
+  border-bottom: 1px solid var(--border);
+}

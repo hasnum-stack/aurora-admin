@@ -62,12 +62,12 @@ func (d *DB) Credentials(ctx context.Context, username string) (int64, int64, st
 
 func (d *DB) Principal(ctx context.Context, id int64) (Principal, error) {
 	p := Principal{Permissions: []string{}}
-	err := d.pool.QueryRow(ctx, `SELECT u.id,u.name,u.username,u.session_version,
+	err := d.pool.QueryRow(ctx, `SELECT u.id,u.name,u.username,u.session_version,u.avatar,u.notifications,
 		EXISTS(SELECT 1 FROM user_roles ur JOIN roles r ON r.id=ur.role_id WHERE ur.user_id=u.id AND r.system_key='admin'),
 		ARRAY(SELECT DISTINCT rp.permission_code FROM user_roles ur JOIN role_permissions rp ON rp.role_id=ur.role_id
 			WHERE ur.user_id=u.id ORDER BY rp.permission_code)
 		FROM users u WHERE u.id=$1 AND u.enabled AND u.password_hash IS NOT NULL`, id).
-		Scan(&p.ID, &p.Name, &p.Username, &p.Version, &p.SecurityAdmin, &p.Permissions)
+		Scan(&p.ID, &p.Name, &p.Username, &p.Version, &p.Avatar, &p.Notifications, &p.SecurityAdmin, &p.Permissions)
 	return p, err
 }
 

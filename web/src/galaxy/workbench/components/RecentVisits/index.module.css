@@ -1,0 +1,36 @@
+.list {
+  display: grid;
+}
+.item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+  min-width: 0;
+  color: var(--ink);
+}
+.item:last-child {
+  border-bottom: 0;
+}
+.item:hover {
+  color: var(--primary);
+}
+.icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--primary) 10%, var(--surface));
+  color: var(--primary);
+}
+.item strong {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.item small {
+  color: var(--muted);
+  white-space: nowrap;
+}

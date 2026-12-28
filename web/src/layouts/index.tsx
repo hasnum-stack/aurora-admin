@@ -11,6 +11,7 @@ import {
   SearchOutlined,
   SettingOutlined,
   TeamOutlined,
+  UserOutlined,
 } from '@ant-design/icons';
 import { App, Avatar, Badge, Breadcrumb, Button, Drawer, Dropdown, Menu } from 'antd';
 import { Suspense, useEffect, useState } from 'react';
@@ -21,13 +22,14 @@ import { Loading } from '@/components/Loading';
 import { useAppCatalog } from '@/form-apps/store';
 import { appPath } from '@/form-apps/utils/apps';
 import { navigation } from '@/router/navigation';
-import { visibleNavigation } from '@/router/utils/navigation';
+import { isVisiblePage, visibleNavigation } from '@/router/utils/navigation';
 import { isMock } from '@/services/client';
 import { logout } from '@/services/session';
 import { can, useWorkspace } from '@/store';
 import { useMediaQuery } from './hooks/useMediaQuery';
 import styles from './layout.module.css';
 import { dynamicMenuItems, findGroups, menuItems } from './utils/menu';
+import { recordRecentVisit } from './utils/recentVisits';
 
 export default function WorkspaceLayout() {
   const { user, setUser, preferences } = useWorkspace();
@@ -72,6 +74,15 @@ export default function WorkspaceLayout() {
   useEffect(() => {
     document.title = `${activeTitle} · AURORA`;
   }, [activeTitle]);
+  useEffect(() => {
+    if (
+      user &&
+      pathname !== '/workbench' &&
+      isVisiblePage(visibleNavigation(navigation, user), pathname)
+    ) {
+      recordRecentVisit(isMock ? 'mock' : 'api', user.id, pathname, activeTitle);
+    }
+  }, [user, pathname, activeTitle]);
   const go = (to: string) => {
     setOpen(false);
     navigate(to);
@@ -87,7 +98,7 @@ export default function WorkspaceLayout() {
   }
   const sidebar = (
     <div className={styles.sidebar} data-compact={compact}>
-      <Link className={styles.logo} to="/" aria-label="返回运营概览" onClick={() => setOpen(false)}>
+      <Link className={styles.logo} to="/" aria-label="返回工作台" onClick={() => setOpen(false)}>
         <Brand compact={compact} />
       </Link>
       {!compact && (
@@ -195,7 +206,7 @@ export default function WorkspaceLayout() {
               </Button>
             )}
             {can(user, 'menu.activity') && (
-              <Badge dot={preferences.notifications} offset={[-7, 6]}>
+              <Badge dot={user?.notifications ?? preferences.notifications} offset={[-7, 6]}>
                 <Button
                   shape="circle"
                   aria-label="查看通知"
@@ -210,6 +221,7 @@ export default function WorkspaceLayout() {
               trigger={['click']}
               menu={{
                 items: [
+                  { key: 'personal-center', label: '个人中心', icon: <UserOutlined /> },
                   ...(can(user, 'menu.settings')
                     ? [{ key: 'settings', label: '系统设置', icon: <SettingOutlined /> }]
                     : []),
@@ -223,7 +235,11 @@ export default function WorkspaceLayout() {
               }}
             >
               <button type="button" className={styles.profile} aria-label="个人菜单">
-                <Avatar size={34} style={{ background: 'var(--primary)' }}>
+                <Avatar
+                  src={user?.avatar || undefined}
+                  size={34}
+                  style={{ background: 'var(--primary)' }}
+                >
                   {user?.name.slice(0, 1)}
                 </Avatar>
                 {!mobile && (

@@ -1,0 +1,71 @@
+.card {
+  background: linear-gradient(
+    110deg,
+    var(--surface),
+    color-mix(in srgb, var(--primary) 3%, var(--surface))
+  );
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap);
+  min-height: 72px;
+}
+.greeting {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+.greeting h2 {
+  font-size: 22px;
+  overflow-wrap: anywhere;
+}
+.greeting p {
+  color: var(--muted);
+  margin-top: 6px;
+}
+.stats {
+  display: flex;
+  align-items: stretch;
+}
+.metric {
+  display: grid;
+  text-align: center;
+  gap: 3px;
+  min-width: 112px;
+  padding: 0 16px;
+}
+.metric + .metric {
+  border-inline-start: 1px solid var(--border);
+}
+.metric strong {
+  font-size: 28px;
+  line-height: 1.4;
+}
+.metric span {
+  color: var(--muted);
+  white-space: nowrap;
+}
+@media (max-width: 1000px) {
+  .row {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 600px) {
+  .stats {
+    width: 100%;
+  }
+  .metric {
+    flex: 1;
+    min-width: 0;
+    padding: 0 6px;
+  }
+  .greeting h2 {
+    font-size: 18px;
+  }
+  .metric strong {
+    font-size: 23px;
+  }
+}

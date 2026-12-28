@@ -20,6 +20,9 @@ var auditSchema string
 //go:embed sql/005_apps.sql
 var appsSchema string
 
+//go:embed sql/006_workbench.sql
+var workbenchSchema string
+
 type DB struct {
 	pool *pgxpool.Pool
 }
@@ -113,6 +116,22 @@ func (d *DB) Migrate(ctx context.Context) error {
 		}
 		if _, err := tx.Exec(ctx, "INSERT INTO schema_migrations(version) VALUES(5)"); err != nil {
 			return err
+		}
+	}
+	for _, migration := range []struct {
+		version int
+		schema  string
+	}{{6, workbenchSchema}, {7, profileSchema}} {
+		if err := tx.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM schema_migrations WHERE version = $1)", migration.version).Scan(&applied); err != nil {
+			return err
+		}
+		if !applied {
+			if _, err := tx.Exec(ctx, migration.schema); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(ctx, "INSERT INTO schema_migrations(version) VALUES($1)", migration.version); err != nil {
+				return err
+			}
 		}
 	}
 	return tx.Commit(ctx)

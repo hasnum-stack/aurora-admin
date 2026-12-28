@@ -48,6 +48,8 @@ type Principal struct {
 	Username      string   `json:"username"`
 	Permissions   []string `json:"permissions"`
 	SecurityAdmin bool     `json:"securityAdmin"`
+	Avatar        string   `json:"avatar"`
+	Notifications bool     `json:"notifications"`
 	Version       int64    `json:"-"`
 }
 
